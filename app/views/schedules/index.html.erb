@@ -41,7 +41,7 @@
                   <% if schedule %>
                     <div class="small fw-semibold text-nowrap"><%= schedule.shift_text %></div>
                     <div class="d-flex flex-wrap gap-1">
-                      <% schedule.blocks.each do |block| %>
+                      <% schedule.ordered_blocks.each do |block| %>
                         <span class="badge <%= block_badge_class(block) %> fw-normal" title="<%= block.label %> <%= block.span_text %>"><%= block_chip_text(block) %></span>
                       <% end %>
                     </div>

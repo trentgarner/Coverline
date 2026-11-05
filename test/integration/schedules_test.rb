@@ -315,4 +315,64 @@ class SchedulesTest < ActionDispatch::IntegrationTest
     get agent_path(agent)
     assert_select "a", text: "Schedule", count: 0
   end
+
+  # --- overnight shifts, and editing any shift ---
+
+  test "an overnight shift is scheduled, shown on the day it starts, and flagged +1" do
+    sign_in_as admin
+    patch schedule_day_path, params: day_params(shift_start: "22:00", shift_end: "06:00",
+                                                blocks: { "0" => { category: "break", start_time: "23:30", end_time: "23:45" }, "1" => { category: "lunch", start_time: "01:30", end_time: "02:30" } })
+    assert_redirected_to schedules_path(week: MONDAY, team_id: agent.team_id)
+    follow_redirect!
+    assert_select "tr[data-user-id='#{agent.id}'] td[data-date='2026-11-02']", text: /10:00 PM–6:00 AM \+1/ do
+      assert_select ".badge", text: /Break 11:30pm/
+      assert_select ".badge", text: /Lunch 1:30am/
+    end
+    assert_select "tr[data-user-id='#{agent.id}'] td[data-date='2026-11-03']", text: /\+ add/
+    log = AuditLog.where(action: "scheduled").last
+    assert_equal "10:00 PM–6:00 AM +1", log.details["shift"]
+    assert_equal [ "Break 11:30 PM–11:45 PM", "Lunch 1:30 AM–2:30 AM" ], log.details["blocks"]
+  end
+
+  test "every shift can be edited: day, overnight, bulk-made, and ones in the past" do
+    sign_in_as admin
+    past = Date.new(2026, 1, 5)
+    post bulk_schedules_path, params: bulk_params([ agent.id ], shift_start: "22:00", shift_end: "06:00",
+                                                  blocks: { "0" => { category: "lunch", start_time: "01:30", end_time: "02:30" } })
+    patch schedule_day_path, params: day_params(date: past.iso8601)
+
+    [ MONDAY, MONDAY + 3, past ].each do |date|
+      get schedule_day_path(user_id: agent.id, date: date)
+      assert_response :success, date.to_s
+      assert_select "#day-form input#shift_start"
+      assert_select "button", text: "Clear this day"
+      patch schedule_day_path, params: day_params(date: date.iso8601, shift_start: "07:00", shift_end: "15:30", blocks: {})
+      assert_equal "7:00 AM–3:30 PM", agent.schedules.find_by!(date: date).shift_text, date.to_s
+    end
+
+    patch schedule_day_path, params: day_params(shift_start: "21:00", shift_end: "05:00", blocks: {})   # and back to overnight
+    assert_equal "9:00 PM–5:00 AM +1", agent.schedules.find_by!(date: MONDAY).shift_text
+    assert_equal 0, ScheduleBlock.where(schedule: agent.schedules.find_by!(date: MONDAY)).count
+  end
+
+  test "the day form for an overnight shift shows its saved times and break order" do
+    Schedules::Apply.call(users: [ agent ], dates: [ MONDAY ], shift_start: "22:00", shift_end: "06:00",
+                          blocks: [ { category: "lunch", start_time: "01:30", end_time: "02:30" }, { category: "break", start_time: "23:30", end_time: "23:45" } ])
+    sign_in_as admin
+    get schedule_day_path(user_id: agent.id, date: MONDAY)
+    assert_select "input#shift_start[value='22:00']"
+    assert_select "input#shift_end[value='06:00']"
+    assert_select "#block-rows input[name='blocks[0][start_time]'][value='23:30']"   # in the order they happen
+    assert_select "#block-rows input[name='blocks[1][start_time]'][value='01:30']"
+    assert_select "#overnight-note"
+  end
+
+  test "an overnight shift that runs into the next day's shift is refused with a clear message" do
+    sign_in_as admin
+    patch schedule_day_path, params: day_params(date: (MONDAY + 1).iso8601, shift_start: "05:00", shift_end: "13:00", blocks: {})
+    patch schedule_day_path, params: day_params(shift_start: "22:00", shift_end: "06:00", blocks: {})
+    assert_response :unprocessable_entity
+    assert_select "#schedule-errors li", text: /runs into the Tue Nov 3 shift, which starts at 5:00 AM/
+    assert_nil agent.schedules.find_by(date: MONDAY)
+  end
 end

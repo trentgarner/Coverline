@@ -1,9 +1,12 @@
 <%# The shift and its blocks. Used by the day editor and by bulk apply. form = { shift_start:, shift_end:, blocks: [...] } %>
 <div class="row g-3 mb-4">
-  <div class="col-sm-3"><%= label_tag :shift_start, "Shift starts", class: "form-label" %><%= time_field_tag :shift_start, form[:shift_start], class: "form-control", required: true %></div>
-  <div class="col-sm-3"><%= label_tag :shift_end, "Shift ends", class: "form-label" %><%= time_field_tag :shift_end, form[:shift_end], class: "form-control", required: true %></div>
+  <div class="col-sm-3"><%= label_tag :shift_start, "Shift starts", class: "form-label" %><%= time_field_tag :shift_start, form[:shift_start], class: "form-control", required: true, data: { schedule_form_target: "shiftStart", action: "input->schedule-form#shiftChanged" } %></div>
+  <div class="col-sm-3"><%= label_tag :shift_end, "Shift ends", class: "form-label" %><%= time_field_tag :shift_end, form[:shift_end], class: "form-control", required: true, data: { schedule_form_target: "shiftEnd", action: "input->schedule-form#shiftChanged" } %></div>
 </div>
 
+<div class="alert alert-info py-2" id="overnight-note" data-schedule-form-target="overnightNote" hidden>
+  Overnight shift: it ends the next day. Enter breaks and lunches as clock times (for example a 1:00 AM lunch).
+</div>
 <h2 class="h6">Breaks, lunches, meetings and time off</h2>
 <div id="block-rows" data-schedule-form-target="rows">
   <% form[:blocks].each_with_index do |block, i| %><%= render "schedules/block_row", index: i, block: block %><% end %>

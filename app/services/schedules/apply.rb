@@ -44,6 +44,7 @@ module Schedules
             end
           end
         end
+        failures.concat(overnight_overlaps) if failures.empty?
         raise ActiveRecord::Rollback if failures.any?
       end
       Result.new(failures.any? ? [] : saved, failures)
@@ -52,6 +53,19 @@ module Schedules
     private
 
     def failure(message) = Result.new([], [ message ])
+
+    # An overnight shift runs into the next morning, so it must finish before that day's shift starts.
+    # Checked after everything is saved, so replacing a neighbouring day in the same apply is fine.
+    def overnight_overlaps
+      names = @users.index_by(&:id)
+      Schedule.where(user_id: names.keys, date: (@dates.first - 1)..(@dates.last + 1)).order(:date).group_by(&:user_id).flat_map do |user_id, days|
+        days.each_cons(2).filter_map do |today, tomorrow|
+          next unless tomorrow.date == today.date + 1 && today.overnight? && Schedule.minutes(today.shift_end) > Schedule.minutes(tomorrow.shift_start)
+          "#{names[user_id].full_name}: the #{today.date.strftime('%a %b %-d')} shift (#{today.shift_text}) runs into the " \
+            "#{tomorrow.date.strftime('%a %b %-d')} shift, which starts at #{ScheduleBlock.clock(tomorrow.shift_start)}."
+        end
+      end
+    end
 
     def fill(schedule)
       schedule.shift_start = @shift_start

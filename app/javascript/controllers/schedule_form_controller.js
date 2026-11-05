@@ -4,11 +4,19 @@ import { Controller } from "@hotwired/stimulus"
 // organization's default break and lunch lengths, "full day" PTO / VTO, copy to the rest of the week, and
 // select-all by team on the bulk form.
 export default class extends Controller {
-  static targets = ["rows", "template", "row"]
+  static targets = ["rows", "template", "row", "shiftStart", "shiftEnd", "overnightNote"]
   static values = { lengths: Object, date: String }
 
   connect() {
     this.rowTargets.forEach((row) => this.syncRow(row))
+    this.shiftChanged()
+  }
+
+  // An end time earlier than the start time means the shift runs overnight.
+  shiftChanged() {
+    const start = this.shiftStartTarget.value
+    const end = this.shiftEndTarget.value
+    this.overnightNoteTarget.hidden = !(start && end && end < start)
   }
 
   addBlock() {
@@ -75,7 +83,7 @@ export default class extends Controller {
     const end = row.querySelector("[data-role='end']")
     if (!minutes || !start || end.dataset.touched) return
     const [hours, mins] = start.split(":").map(Number)
-    const total = Math.min(hours * 60 + mins + minutes, 23 * 60 + 59)
+    const total = (hours * 60 + mins + minutes) % (24 * 60)   // past midnight wraps, for overnight shifts
     end.value = `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`
   }
 }

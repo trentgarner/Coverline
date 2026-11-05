@@ -18,7 +18,7 @@ module SchedulesHelper
   def schedule_form_values(schedule)
     return { shift_start: nil, shift_end: nil, blocks: [] } unless schedule
     { shift_start: schedule.shift_start.strftime("%H:%M"), shift_end: schedule.shift_end.strftime("%H:%M"),
-      blocks: schedule.blocks.map { |b| { category: b.category, start_time: b.start_time.strftime("%H:%M"),
+      blocks: schedule.ordered_blocks.map { |b| { category: b.category, start_time: b.start_time.strftime("%H:%M"),
                                           end_time: b.end_time.strftime("%H:%M"), full_day: b.time_off? && b.full_day? } } }
   end
 

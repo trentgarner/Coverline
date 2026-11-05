@@ -23,9 +23,50 @@ class ScheduleTest < ActiveSupport::TestCase
     end
   end
 
-  test "a shift must end after it starts" do
-    assert_includes build(shift: %w[17:00 09:00]).tap(&:valid?).errors.full_messages, "The shift must end after it starts."
-    assert_includes build(shift: %w[09:00 09:00]).tap(&:valid?).errors.full_messages, "The shift must end after it starts."
+  test "a shift can't start and end at the same time" do
+    assert_includes build(shift: %w[09:00 09:00]).tap(&:valid?).errors.full_messages, "The shift needs a start and an end that are different times."
+  end
+
+  test "a shift that ends earlier on the clock than it starts is an overnight shift" do
+    schedule = build(shift: %w[22:00 06:00], blocks: [ [ "break", "23:30", "23:45" ], [ "lunch", "01:00", "02:00" ], [ "break", "04:00", "04:15" ] ])
+    assert schedule.overnight?
+    assert schedule.save, schedule.errors.full_messages.to_sentence
+    assert_equal "10:00 PM–6:00 AM +1", schedule.shift_text
+    assert_not build.overnight?
+    assert_equal "9:00 AM–5:30 PM", build.shift_text
+  end
+
+  test "an overnight shift's blocks are listed in the order they happen, not clock order" do
+    schedule = build(shift: %w[22:00 06:00], blocks: [ [ "lunch", "01:00", "02:00" ], [ "break", "23:30", "23:45" ], [ "break", "04:00", "04:15" ] ])
+    schedule.save!
+    assert_equal [ "11:30 PM", "1:00 AM", "4:00 AM" ], schedule.reload.ordered_blocks.map { |b| ScheduleBlock.clock(b.start_time) }
+  end
+
+  test "a block can cross midnight inside an overnight shift" do
+    schedule = build(shift: %w[22:00 06:00], blocks: [ [ "break", "23:50", "00:05" ] ])
+    assert schedule.save, schedule.errors.full_messages.to_sentence
+    assert_equal 15, schedule.blocks.first.minutes
+  end
+
+  test "blocks in an overnight shift must still sit inside it" do
+    schedule = build(shift: %w[22:00 06:00], blocks: [ [ "break", "21:00", "21:15" ], [ "lunch", "05:30", "06:30" ], [ "break", "10:00", "10:15" ] ])
+    assert_not schedule.valid?
+    assert_includes schedule.errors.full_messages, "Break 9:00 PM–9:15 PM falls outside the shift."
+    assert_includes schedule.errors.full_messages, "Lunch 5:30 AM–6:30 AM falls outside the shift."
+    assert_includes schedule.errors.full_messages, "Break 10:00 AM–10:15 AM falls outside the shift."
+  end
+
+  test "blocks in an overnight shift can't overlap, even across midnight" do
+    schedule = build(shift: %w[22:00 06:00], blocks: [ [ "lunch", "23:30", "00:30" ], [ "break", "00:15", "00:30" ] ])
+    assert_not schedule.valid?
+    assert_includes schedule.errors.full_messages, "Lunch 11:30 PM–12:30 AM overlaps Break 12:15 AM–12:30 AM."
+  end
+
+  test "a full day of PTO on an overnight shift spans the whole shift" do
+    schedule = build(shift: %w[22:00 06:00], blocks: [ [ "pto", "22:00", "06:00" ] ])
+    assert schedule.save, schedule.errors.full_messages.to_sentence
+    assert schedule.blocks.first.full_day?
+    assert_equal 480, schedule.blocks.first.minutes
   end
 
   test "a shift needs both times" do
@@ -85,10 +126,11 @@ class ScheduleTest < ActiveSupport::TestCase
     assert_equal 120, partial.blocks.first.minutes
   end
 
-  test "the database refuses a shift that ends before it starts" do
-    schedule = build
+  test "the database refuses a shift or block with no length" do
+    schedule = build(blocks: [ [ "break", "10:30", "10:45" ] ])
     schedule.save!
-    assert_raises(ActiveRecord::StatementInvalid) { schedule.update_columns(shift_end: "08:00") }
+    assert_raises(ActiveRecord::StatementInvalid) { schedule.update_columns(shift_end: "09:00") }
+    assert_raises(ActiveRecord::StatementInvalid) { schedule.blocks.first.update_columns(end_time: "10:30") }
   end
 
   test "deleting a schedule removes its blocks; deleting an agent removes their schedules" do

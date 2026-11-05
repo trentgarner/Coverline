@@ -57,7 +57,8 @@ agents by day; click a cell to set that agent's shift, breaks, lunches, meetings
 hours or a full day (a full day replaces that day's breaks and lunches). "Rest of week (Mon-Fri)" copies a day forward;
 **Bulk apply** puts one shift on many agents across a date range. Applying always replaces what was on those days, is
 all-or-nothing, and is written to the audit log. Default break and lunch lengths (15 and 60 minutes) are set per
-organization at the bottom of the Schedules page. Shifts are same-day, in the organization's time zone.
+organization at the bottom of the Schedules page. Times are in the organization's time zone. A shift whose end is earlier than its start (10 PM to 6 AM) is overnight and
+ends the next day; it belongs to the day it starts, and can't run into the same agent's next shift.
 
 ## Tests
 

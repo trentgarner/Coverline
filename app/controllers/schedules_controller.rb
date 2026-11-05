@@ -147,6 +147,6 @@ class SchedulesController < ApplicationController
   def audit_details(schedules, dates)
     sample = schedules.first
     { "days" => dates.map { |d| d.strftime("%a %b %-d") }, "shift" => sample&.shift_text,
-      "blocks" => sample&.blocks&.map { |b| "#{b.label} #{b.span_text}" } || [] }
+      "blocks" => sample&.ordered_blocks&.map { |b| "#{b.label} #{b.span_text}" } || [] }
   end
 end

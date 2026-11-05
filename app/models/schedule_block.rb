@@ -16,7 +16,8 @@ class ScheduleBlock < ApplicationRecord
   def label = LABELS.fetch(category.to_s, category.to_s.humanize.presence || "Block")
   def time_off? = TIME_OFF.include?(category)
   def span_text = "#{self.class.clock(start_time)}–#{self.class.clock(end_time)}"
-  def minutes = ((end_time - start_time) / 60).round
+  # Minutes long; a block can cross midnight inside an overnight shift.
+  def minutes = Schedule.minutes_after(start_time, end_time)
 
   def full_day? = schedule.present? && start_time == schedule.shift_start && end_time == schedule.shift_end
 end

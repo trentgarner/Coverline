@@ -93,4 +93,57 @@ class Schedules::ApplyTest < ActiveSupport::TestCase
     assert apply(blocks: []).ok?
     assert_equal 0, ScheduleBlock.count
   end
+
+  # --- overnight shifts ---
+
+  NIGHT_BLOCKS = [ { "category" => "break", "start_time" => "23:30", "end_time" => "23:45" },
+                   { "category" => "lunch", "start_time" => "01:30", "end_time" => "02:30" } ].freeze
+
+  test "an overnight shift with breaks on both sides of midnight saves" do
+    result = apply(start: "22:00", finish: "06:00", blocks: NIGHT_BLOCKS)
+    assert result.ok?, result.errors.to_sentence
+    schedule = result.schedules.first
+    assert schedule.overnight?
+    assert_equal [ "Break 11:30 PM–11:45 PM", "Lunch 1:30 AM–2:30 AM" ], schedule.ordered_blocks.map { |b| "#{b.label} #{b.span_text}" }
+  end
+
+  test "overnight shifts can run on consecutive nights" do
+    assert apply(dates: WEEK, start: "22:00", finish: "06:00", blocks: NIGHT_BLOCKS).ok?
+    assert_equal 5, Schedule.count
+  end
+
+  test "an overnight shift can't run into the next day's shift" do
+    apply(dates: [ MONDAY + 1 ], start: "05:00", finish: "13:00", blocks: [])
+    result = apply(dates: [ MONDAY ], start: "22:00", finish: "06:00", blocks: [])
+    assert_not result.ok?
+    assert_match(/Alex Agent: the Mon Nov 2 shift \(10:00 PM–6:00 AM \+1\) runs into the Tue Nov 3 shift, which starts at 5:00 AM\./, result.errors.first)
+    assert_equal 1, Schedule.count, "nothing was saved"
+  end
+
+  test "the same overlap is caught when the later day is added after the overnight shift" do
+    apply(dates: [ MONDAY ], start: "22:00", finish: "06:00", blocks: [])
+    result = apply(dates: [ MONDAY + 1 ], start: "05:00", finish: "13:00", blocks: [])
+    assert_not result.ok?
+    assert_equal 1, Schedule.count
+  end
+
+  test "an overnight shift may end exactly when the next shift starts" do
+    apply(dates: [ MONDAY + 1 ], start: "06:00", finish: "14:00", blocks: [])
+    assert apply(dates: [ MONDAY ], start: "22:00", finish: "06:00", blocks: []).ok?
+  end
+
+  test "replacing the next day's shift in the same apply doesn't trip over the old one" do
+    apply(dates: [ MONDAY + 1 ], start: "05:00", finish: "13:00", blocks: [])
+    result = apply(dates: [ MONDAY, MONDAY + 1 ], start: "22:00", finish: "06:00", blocks: NIGHT_BLOCKS)
+    assert result.ok?, result.errors.to_sentence
+  end
+
+  test "changing a night shift back to a day shift and back again works" do
+    apply(start: "22:00", finish: "06:00", blocks: NIGHT_BLOCKS)
+    assert apply.ok?
+    assert_not agent.schedules.first.overnight?
+    assert apply(start: "21:00", finish: "05:00", blocks: NIGHT_BLOCKS).ok?
+    assert agent.schedules.first.overnight?
+    assert_equal 1, Schedule.count
+  end
 end

@@ -111,4 +111,33 @@ class ScheduleFormTest < ApplicationSystemTestCase
     assert_equal [ "8:00 AM–4:30 PM" ], Schedule.all.map(&:shift_text).uniq
     assert_equal %w[break break lunch], Schedule.first.blocks.map(&:category).sort
   end
+
+  test "the form says so when a shift runs overnight, and breaks wrap past midnight" do
+    visit schedule_day_path(user_id: agent.id, date: MONDAY)
+    assert_not find("#overnight-note", visible: :all).visible?
+    set_time(find("#shift_start"), "22:00")
+    set_time(find("#shift_end"), "06:00")
+    assert find("#overnight-note").visible?
+    row = add_row("Lunch", from: "23:30")
+    assert_equal "00:30", row.find("[data-role=end]").value   # 60 minutes later, past midnight
+
+    set_time(find("#shift_end"), "23:00")
+    assert_not find("#overnight-note", visible: :all).visible?
+  end
+
+  test "schedule a night shift in the browser and edit it afterwards" do
+    visit schedule_day_path(user_id: agent.id, date: MONDAY)
+    set_time(find("#shift_start"), "22:00")
+    set_time(find("#shift_end"), "06:00")
+    add_row("Lunch", from: "01:30")
+    click_button "Save schedule"
+    assert_text "schedule saved"
+    assert find("tr[data-user-id='#{agent.id}'] td[data-date='#{MONDAY}']").text.include?("10:00 PM–6:00 AM +1")
+
+    find("tr[data-user-id='#{agent.id}'] td[data-date='#{MONDAY}'] a").click   # click the cell to edit
+    assert_equal "22:00", find("#shift_start").value
+    set_time(find("#shift_end"), "07:00")
+    click_button "Save schedule"
+    assert find("tr[data-user-id='#{agent.id}'] td[data-date='#{MONDAY}']").text.include?("10:00 PM–7:00 AM +1")
+  end
 end
