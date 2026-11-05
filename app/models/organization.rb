@@ -7,6 +7,10 @@ class Organization < ApplicationRecord
 
   UNMAPPED_NAME = "Unmapped".freeze
 
+  # How long a scheduled break or lunch is unless an admin says otherwise (minutes).
+  BLOCK_LENGTH_DEFAULTS = { "break" => 15, "lunch" => 60 }.freeze
+  BLOCK_LENGTH_RANGE = (1..240)
+
   validates :name, presence: true
   validates :timezone, inclusion: { in: ->(_) { ActiveSupport::TimeZone.all.map { |z| z.tzinfo.name } }, message: "isn't a known time zone" }
 
@@ -45,4 +49,17 @@ class Organization < ApplicationRecord
   end
 
   def unmapped_status?(status) = status.id == settings["unmapped_status_id"]
+
+  # --- Schedule defaults: each company decides how long a break and a lunch are. ---
+
+  def block_lengths = BLOCK_LENGTH_DEFAULTS.merge(settings.fetch("block_minutes", {}).slice(*BLOCK_LENGTH_DEFAULTS.keys))
+
+  def update_block_lengths(break_minutes:, lunch_minutes:)
+    lengths = { "break" => break_minutes, "lunch" => lunch_minutes }.transform_values { |v| Integer(v.to_s, exception: false) }
+    unless lengths.values.all? { |v| v && BLOCK_LENGTH_RANGE.cover?(v) }
+      errors.add(:base, "Break and lunch lengths must be whole minutes from #{BLOCK_LENGTH_RANGE.min} to #{BLOCK_LENGTH_RANGE.max}.")
+      return false
+    end
+    update(settings: settings.merge("block_minutes" => lengths))
+  end
 end

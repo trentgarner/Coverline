@@ -1,0 +1,3 @@
+<% if errors.present? %>
+  <div class="alert alert-danger" id="schedule-errors"><ul class="mb-0"><% errors.each do |message| %><li><%= message %></li><% end %></ul></div>
+<% end %>

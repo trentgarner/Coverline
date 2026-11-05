@@ -1,0 +1,76 @@
+<% content_for :title, "Schedules" %>
+<div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+  <h1 class="h3 mb-0">Schedules</h1>
+  <%= link_to "Bulk apply", bulk_schedules_path(week: @monday, team_id: @team&.id), class: "btn btn-primary btn-sm ms-auto", id: "bulk-apply" %>
+</div>
+
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+  <%= link_to "←", schedules_path(week: @monday - 7, team_id: @team&.id), class: "btn btn-outline-secondary btn-sm", "aria-label": "Previous week" %>
+  <strong id="week-label"><%= @week.first.strftime("%b %-d") %> – <%= @week.last.strftime("%b %-d, %Y") %></strong>
+  <%= link_to "→", schedules_path(week: @monday + 7, team_id: @team&.id), class: "btn btn-outline-secondary btn-sm", "aria-label": "Next week" %>
+  <%= link_to "This week", schedules_path(team_id: @team&.id), class: "btn btn-link btn-sm" %>
+  <%= form_with url: schedules_path, method: :get, class: "ms-auto d-flex gap-2" do %>
+    <%= hidden_field_tag :week, @monday %>
+    <%= select_tag :team_id, options_from_collection_for_select(@teams, :id, :name, @team&.id), include_blank: "All teams", class: "form-select form-select-sm" %>
+    <%= submit_tag "Show", name: nil, class: "btn btn-sm btn-outline-secondary" %>
+  <% end %>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0" id="schedule-grid">
+      <thead>
+        <tr>
+          <th>Agent</th>
+          <% @week.each do |day| %>
+            <th class="<%= 'table-primary' if day == Date.current %>"><%= day.strftime("%a") %> <span class="text-body-secondary fw-normal"><%= day.strftime("%b %-d") %></span></th>
+          <% end %>
+        </tr>
+      </thead>
+      <tbody>
+        <% @agents.each do |agent| %>
+          <tr data-user-id="<%= agent.id %>">
+            <td class="text-nowrap">
+              <%= link_to agent.full_name, agent_path(agent), class: "text-decoration-none" %>
+              <div class="small text-body-secondary"><%= agent.team&.name || "No team" %></div>
+            </td>
+            <% @week.each do |day| %>
+              <% schedule = @schedules.dig(agent.id, day) %>
+              <td data-date="<%= day %>" class="<%= 'table-primary' if day == Date.current %>">
+                <%= link_to schedule_day_path(user_id: agent.id, date: day), class: "text-decoration-none d-block text-body" do %>
+                  <% if schedule %>
+                    <div class="small fw-semibold text-nowrap"><%= schedule.shift_text %></div>
+                    <div class="d-flex flex-wrap gap-1">
+                      <% schedule.blocks.each do |block| %>
+                        <span class="badge <%= block_badge_class(block) %> fw-normal" title="<%= block.label %> <%= block.span_text %>"><%= block_chip_text(block) %></span>
+                      <% end %>
+                    </div>
+                  <% else %>
+                    <span class="small text-body-secondary">+ add</span>
+                  <% end %>
+                <% end %>
+              </td>
+            <% end %>
+          </tr>
+        <% end %>
+        <% if @agents.empty? %><tr><td colspan="8" class="text-center text-body-secondary py-4">No active agents to schedule.</td></tr><% end %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card mt-4" id="block-lengths">
+  <div class="card-body">
+    <h2 class="h6">Default break and lunch lengths</h2>
+    <%= form_with url: block_lengths_schedules_path, method: :patch, class: "row g-2 align-items-end" do %>
+      <%= hidden_field_tag :week, @monday %>
+      <%= hidden_field_tag :team_id, @team&.id %>
+      <div class="col-auto"><%= label_tag :break_minutes, "Break (minutes)", class: "form-label small mb-1" %>
+        <%= number_field_tag :break_minutes, @lengths["break"], min: Organization::BLOCK_LENGTH_RANGE.min, max: Organization::BLOCK_LENGTH_RANGE.max, class: "form-control form-control-sm" %></div>
+      <div class="col-auto"><%= label_tag :lunch_minutes, "Lunch (minutes)", class: "form-label small mb-1" %>
+        <%= number_field_tag :lunch_minutes, @lengths["lunch"], min: Organization::BLOCK_LENGTH_RANGE.min, max: Organization::BLOCK_LENGTH_RANGE.max, class: "form-control form-control-sm" %></div>
+      <div class="col-auto"><%= submit_tag "Save", name: nil, class: "btn btn-sm btn-outline-secondary" %></div>
+    <% end %>
+    <div class="form-text">Fills in the end time when you add a break or lunch to a schedule. It doesn't change schedules that already exist.</div>
+  </div>
+</div>

@@ -1,0 +1,13 @@
+<%# The shift and its blocks. Used by the day editor and by bulk apply. form = { shift_start:, shift_end:, blocks: [...] } %>
+<div class="row g-3 mb-4">
+  <div class="col-sm-3"><%= label_tag :shift_start, "Shift starts", class: "form-label" %><%= time_field_tag :shift_start, form[:shift_start], class: "form-control", required: true %></div>
+  <div class="col-sm-3"><%= label_tag :shift_end, "Shift ends", class: "form-label" %><%= time_field_tag :shift_end, form[:shift_end], class: "form-control", required: true %></div>
+</div>
+
+<h2 class="h6">Breaks, lunches, meetings and time off</h2>
+<div id="block-rows" data-schedule-form-target="rows">
+  <% form[:blocks].each_with_index do |block, i| %><%= render "schedules/block_row", index: i, block: block %><% end %>
+</div>
+<template data-schedule-form-target="template"><%= render "schedules/block_row", index: "NEW_INDEX", block: { category: "break", start_time: nil, end_time: nil, full_day: false } %></template>
+<button type="button" class="btn btn-sm btn-outline-secondary align-self-start" id="add-block" data-action="schedule-form#addBlock">+ Add a break, lunch, meeting or time off</button>
+<div class="form-text mb-4">PTO and VTO can be a few hours or the full day. A full day off replaces that day's breaks and lunches.</div>

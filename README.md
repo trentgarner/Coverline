@@ -11,7 +11,7 @@ The full plan is in `coverline-build-plan.md` (source of truth); it is built one
 - [x] Phase 2: admin setup (agents, teams, team access, statuses, audit log)
 - [x] Phase 3: status engine (webhook, status events, manual override, bin/simulate)
 - [x] Phase 4: live board (filters, sorting, live timers, footer counts, today's bar)
-- [ ] Phase 5: schedules
+- [x] Phase 5: schedules (week grid, day editor, copy to rest of week, bulk apply, PTO / VTO)
 - [ ] Phase 6: adherence, TST, CFT and markers
 - [ ] Phase 7: real phone test
 
@@ -49,6 +49,15 @@ COVERLINE_API_KEY=cvl_... bin/simulate    # moves the seeded agents between stat
 and a horizontal bar of today's statuses with a "now" line. Rows update over Turbo Streams the moment the webhook (or a
 manual override) records a change; the footer counts, filters and sorting run in the browser, so they stay right as rows change.
 Admins and Super Users watch the whole organization; managers only the teams they were granted.
+
+## Schedules (Phase 5)
+
+Admins and Super Users only (managers and agents can't change schedules). **Schedules** in the menu opens a week grid of
+agents by day; click a cell to set that agent's shift, breaks, lunches, meetings, and PTO / VTO. PTO and VTO can be a few
+hours or a full day (a full day replaces that day's breaks and lunches). "Rest of week (Mon-Fri)" copies a day forward;
+**Bulk apply** puts one shift on many agents across a date range. Applying always replaces what was on those days, is
+all-or-nothing, and is written to the audit log. Default break and lunch lengths (15 and 60 minutes) are set per
+organization at the bottom of the Schedules page. Shifts are same-day, in the organization's time zone.
 
 ## Tests
 

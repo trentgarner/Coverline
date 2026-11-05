@@ -8,7 +8,10 @@
   <span class="badge text-bg-secondary"><%= role_label(@user.role) %></span>
   <span class="text-body-secondary"><%= @user.team&.name %></span>
   <% if @user.phone_agent_id.present? %><span class="text-body-secondary small">Phone ID <%= @user.phone_agent_id %></span><% end %>
-  <% if policy(@user).update? %><%= link_to "Edit", edit_agent_path(@user), class: "btn btn-sm btn-outline-secondary ms-auto" %><% end %>
+  <div class="ms-auto d-flex gap-2">
+    <% if @user.agent? && policy(:schedule).index? %><%= link_to "Schedule", schedules_path(team_id: @user.team_id), class: "btn btn-sm btn-outline-secondary" %><% end %>
+    <% if policy(@user).update? %><%= link_to "Edit", edit_agent_path(@user), class: "btn btn-sm btn-outline-secondary" %><% end %>
+  </div>
 </div>
 
 <div class="row g-4" data-controller="elapsed" data-elapsed-server-now-value="<%= (Time.current.to_f * 1000).to_i %>">

@@ -1,0 +1,38 @@
+<% content_for :title, "Schedule · #{@user.full_name}" %>
+<div class="mb-3"><%= link_to "← Schedules", schedules_path(week: @date, team_id: @user.team_id), class: "link-secondary small" %></div>
+<h1 class="h3 mb-1"><%= @user.full_name %></h1>
+<div class="text-body-secondary mb-4"><%= @date.strftime("%A, %B %-d, %Y") %> · <%= @user.team&.name || "No team" %> · times are in <%= current_user.organization.timezone %></div>
+
+<%= render "schedules/errors", errors: @errors %>
+
+<%= form_with url: schedule_day_path, method: :patch, class: "card card-body", id: "day-form",
+              data: { controller: "schedule-form", schedule_form_lengths_value: current_user.organization.block_lengths.to_json, schedule_form_date_value: @date.iso8601 } do %>
+  <%= hidden_field_tag :user_id, @user.id %>
+  <%= hidden_field_tag :date, @date.iso8601 %>
+
+  <%= render "schedules/shift_fields", form: @form %>
+
+  <h2 class="h6">Also copy this day to</h2>
+  <div class="mb-1" id="copy-days">
+    <% (@date.beginning_of_week..(@date.beginning_of_week + 6)).each do |day| next if day == @date %>
+      <div class="form-check form-check-inline">
+        <%= check_box_tag "copy_dates[]", day.iso8601, @copy_dates.include?(day), id: "copy_#{day.iso8601}", class: "form-check-input" %>
+        <%= label_tag "copy_#{day.iso8601}", day.strftime("%a %b %-d"), class: "form-check-label" %>
+      </div>
+    <% end %>
+  </div>
+  <div class="mb-1">
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="copy-rest-of-week" data-action="schedule-form#restOfWeek">Rest of week (Mon–Fri)</button>
+    <button type="button" class="btn btn-sm btn-link" data-action="schedule-form#clearCopy">Clear</button>
+  </div>
+  <div class="form-text mb-4">Replaces any schedule already on the days you tick.</div>
+
+  <div class="d-flex gap-2">
+    <%= submit_tag "Save schedule", name: nil, class: "btn btn-primary" %>
+    <%= link_to "Cancel", schedules_path(week: @date, team_id: @user.team_id), class: "btn btn-outline-secondary" %>
+    <% if @schedule %>
+      <%= button_to "Clear this day", schedule_day_path(user_id: @user.id, date: @date.iso8601), method: :delete, class: "btn btn-outline-danger ms-3",
+                    form: { class: "ms-auto", data: { turbo_confirm: "Clear #{@user.first_name}'s schedule for this day?" } } %>
+    <% end %>
+  </div>
+<% end %>

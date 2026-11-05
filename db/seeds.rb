@@ -56,5 +56,25 @@ end
   status.save_with_codes || raise("Couldn't seed #{name}: #{status.errors.full_messages.to_sentence}")
 end
 
-puts "Seeded #{Organization.count} org, #{Team.count} teams, #{User.count} users, #{Status.count} statuses (all fake)."
+# This week's schedules (Mon-Fri), staggered by team, with breaks and lunch. Safe to re-run: it just rewrites them.
+def clock(minutes) = format("%02d:%02d", *minutes.divmod(60))
+
+monday = Time.use_zone(org.timezone) { Date.current.beginning_of_week }
+shifts = { "Sales Team A" => %w[08:00 16:30], "Sales Team B" => %w[09:00 17:30], "Sales Team C" => %w[10:00 18:30] }
+teams.each do |name, team|
+  start, finish = shifts.fetch(name)
+  blocks = [ [ "break", 2, 15 ], [ "lunch", 4, 60 ], [ "break", 6, 15 ] ].map do |category, hours_in, length|
+    from = (start.to_i + hours_in) * 60 + 30
+    { "category" => category, "start_time" => clock(from), "end_time" => clock(from + length) }
+  end
+  result = Schedules::Apply.call(users: team.users.agent.to_a, dates: (monday..(monday + 4)).to_a, shift_start: start, shift_end: finish, blocks: blocks)
+  raise "Couldn't seed #{name} schedules: #{result.errors.to_sentence}" unless result.ok?
+end
+# A little time off to look at: a full day of PTO and two hours of VTO.
+alex, avery = teams["Sales Team A"].users.agent.order(:last_name, :first_name).first(2)
+Schedules::Apply.call(users: [ alex ], dates: [ monday + 2 ], shift_start: "08:00", shift_end: "16:30", blocks: [ { "category" => "pto", "full_day" => "1" } ])
+Schedules::Apply.call(users: [ avery ], dates: [ monday + 3 ], shift_start: "08:00", shift_end: "16:30",
+                      blocks: [ { "category" => "break", "start_time" => "10:30", "end_time" => "10:45" }, { "category" => "vto", "start_time" => "14:30", "end_time" => "16:30" } ])
+
+puts "Seeded #{Organization.count} org, #{Team.count} teams, #{User.count} users, #{Status.count} statuses, #{Schedule.count} schedules (all fake)."
 puts "Sign in as super@example.com, admin@example.com, maya@example.com or an agent (e.g. #{User.agent.first.email_address}) — password: #{PASSWORD}"

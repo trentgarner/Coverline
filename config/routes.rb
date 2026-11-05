@@ -37,6 +37,19 @@ Rails.application.routes.draw do
 
   get "board", to: "board#show", as: :board
 
+  # Admin and Super User: weekly grid, one agent's day (with copy to rest of week), bulk apply,
+  # and the organization's default break / lunch lengths.
+  resources :schedules, only: :index do
+    collection do
+      get :bulk, action: :bulk_new
+      post :bulk, action: :bulk_create
+      patch :block_lengths
+    end
+  end
+  get "schedules/day", to: "schedules#day", as: :schedule_day
+  patch "schedules/day", to: "schedules#save_day"
+  delete "schedules/day", to: "schedules#clear_day"
+
   # Super User: webhook URL, API key, and fixing phone events we couldn't place.
   resource :integration, only: :show do
     post :regenerate_key

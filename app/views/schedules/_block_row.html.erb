@@ -1,0 +1,16 @@
+<%# One break / lunch / meeting / time-off row. index is a number, or NEW_INDEX inside the <template>. %>
+<% time_off = ScheduleBlock::TIME_OFF.include?(block[:category]) %>
+<div class="row g-2 align-items-center mb-2 block-row" data-schedule-form-target="row">
+  <div class="col-auto">
+    <%= select_tag "blocks[#{index}][category]", options_for_select(ScheduleBlock::CATEGORIES.map { |c| [ ScheduleBlock::LABELS[c], c ] }, block[:category]),
+                   class: "form-select form-select-sm", "aria-label": "Type", data: { action: "change->schedule-form#categoryChanged" } %>
+  </div>
+  <div class="col-auto"><%= time_field_tag "blocks[#{index}][start_time]", block[:start_time], class: "form-control form-control-sm", "aria-label": "From", data: { role: "start", action: "input->schedule-form#startChanged" } %></div>
+  <div class="col-auto">to</div>
+  <div class="col-auto"><%= time_field_tag "blocks[#{index}][end_time]", block[:end_time], class: "form-control form-control-sm", "aria-label": "To", data: { role: "end", touched: block[:end_time].present? ? "1" : nil, action: "input->schedule-form#endEdited" } %></div>
+  <div class="col-auto form-check ms-2" data-role="full-day-wrap" <%= "hidden" unless time_off %>>
+    <%= check_box_tag "blocks[#{index}][full_day]", "1", block[:full_day], class: "form-check-input", data: { action: "change->schedule-form#fullDayChanged" } %>
+    <%= label_tag "blocks_#{index}_full_day", "Full day", class: "form-check-label small" %>
+  </div>
+  <div class="col-auto"><button type="button" class="btn-close" aria-label="Remove row" data-action="schedule-form#removeBlock"></button></div>
+</div>

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_01_203854) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_05_200001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -32,6 +32,30 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_01_203854) do
     t.jsonb "settings", default: {}, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+  end
+
+  create_table "schedule_blocks", force: :cascade do |t|
+    t.bigint "schedule_id", null: false
+    t.string "category", null: false
+    t.time "start_time", null: false
+    t.time "end_time", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["schedule_id"], name: "index_schedule_blocks_on_schedule_id"
+    t.check_constraint "end_time > start_time", name: "schedule_blocks_end_after_start"
+  end
+
+  create_table "schedules", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.date "date", null: false
+    t.time "shift_start", null: false
+    t.time "shift_end", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["date"], name: "index_schedules_on_date"
+    t.index ["user_id", "date"], name: "index_schedules_on_user_id_and_date", unique: true
+    t.index ["user_id"], name: "index_schedules_on_user_id"
+    t.check_constraint "shift_end > shift_start", name: "schedules_shift_ends_after_start"
   end
 
   create_table "sessions", force: :cascade do |t|
@@ -309,6 +333,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_01_203854) do
   end
 
   add_foreign_key "audit_logs", "users"
+  add_foreign_key "schedule_blocks", "schedules", on_delete: :cascade
+  add_foreign_key "schedules", "users"
   add_foreign_key "sessions", "users"
   add_foreign_key "solid_queue_batch_executions", "solid_queue_batches", column: "batch_id", on_delete: :cascade
   add_foreign_key "solid_queue_batch_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade

@@ -1,0 +1,55 @@
+<% content_for :title, "Bulk apply schedule" %>
+<div class="mb-3"><%= link_to "← Schedules", schedules_path(week: @from), class: "link-secondary small" %></div>
+<h1 class="h3 mb-1">Bulk apply a schedule</h1>
+<p class="text-body-secondary">Put the same shift, breaks and lunches on many agents across a range of days. It replaces any schedule already on those days.</p>
+
+<%= render "schedules/errors", errors: @errors %>
+
+<%= form_with url: bulk_schedules_path, method: :post, id: "bulk-form",
+              data: { controller: "schedule-form", schedule_form_lengths_value: @lengths.to_json } do %>
+  <div class="card card-body mb-3">
+    <h2 class="h6">1. Agents</h2>
+    <div class="row g-3" id="bulk-agents">
+      <% @by_team.each do |team_name, agents| %>
+        <div class="col-md-4" data-group>
+          <div class="form-check fw-semibold">
+            <%= check_box_tag "team_all_#{team_name.parameterize}", "1", agents.all? { |a| @selected_ids.include?(a.id) }, class: "form-check-input", data: { action: "schedule-form#toggleGroup" } %>
+            <%= label_tag "team_all_#{team_name.parameterize}", "#{team_name} (#{agents.size})", class: "form-check-label" %>
+          </div>
+          <% agents.each do |agent| %>
+            <div class="form-check ms-3">
+              <%= check_box_tag "user_ids[]", agent.id, @selected_ids.include?(agent.id), id: "user_#{agent.id}", class: "form-check-input" %>
+              <%= label_tag "user_#{agent.id}", agent.full_name, class: "form-check-label" %>
+            </div>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+  </div>
+
+  <div class="card card-body mb-3">
+    <h2 class="h6">2. Days</h2>
+    <div class="row g-3 align-items-end mb-2">
+      <div class="col-sm-3"><%= label_tag :from, "From", class: "form-label" %><%= date_field_tag :from, @from, class: "form-control" %></div>
+      <div class="col-sm-3"><%= label_tag :to, "To", class: "form-label" %><%= date_field_tag :to, @to, class: "form-control" %></div>
+    </div>
+    <div id="bulk-weekdays">
+      <% [ 1, 2, 3, 4, 5, 6, 0 ].each do |wday| %>
+        <div class="form-check form-check-inline">
+          <%= check_box_tag "weekdays[]", wday, @weekdays.include?(wday), id: "weekday_#{wday}", class: "form-check-input" %>
+          <%= label_tag "weekday_#{wday}", SchedulesController::WEEKDAY_NAMES[wday], class: "form-check-label" %>
+        </div>
+      <% end %>
+    </div>
+  </div>
+
+  <div class="card card-body mb-3">
+    <h2 class="h6">3. Shift</h2>
+    <%= render "schedules/shift_fields", form: @form %>
+  </div>
+
+  <div class="d-flex gap-2">
+    <%= submit_tag "Apply schedule", name: nil, class: "btn btn-primary" %>
+    <%= link_to "Cancel", schedules_path(week: @from), class: "btn btn-outline-secondary" %>
+  </div>
+<% end %>
