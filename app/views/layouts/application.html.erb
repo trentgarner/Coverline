@@ -33,6 +33,7 @@
             <% if policy(:audit_log).index? %><li class="nav-item"><%= nav_link "Audit log", audit_logs_path, active: controller_name == "audit_logs" %></li><% end %>
           </ul>
           <div class="d-flex align-items-center gap-3">
+            <span class="text-secondary small" id="company-zone" title="All times are in <%= current_user.organization.time_zone_label %>"><%= Time.zone.now.zone %></span>
             <span class="text-light small"><%= current_user.full_name %></span>
             <span class="badge text-bg-secondary" id="role-badge"><%= role_label(current_user.role) %></span>
             <%= button_to "Sign out", session_path, method: :delete, class: "btn btn-outline-light btn-sm" %>

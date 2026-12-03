@@ -19,7 +19,11 @@ class Organization < ApplicationRecord
   TARGET_LABELS = { tst_minutes: "TST target", cft_percent: "CFT target", late_grace_minutes: "Late login grace",
                     early_leave_grace_minutes: "Left early grace", absence_after_minutes: "Absent after",
                     out_of_adherence_grace_minutes: "Out of adherence grace" }.freeze
-  Targets = Data.define(*TARGET_DEFAULTS.keys)
+  # Lateness is counted in whole minutes, so a grace of 3 allows up to 3 minutes 59 seconds (4:00 is late).
+  Targets = Data.define(*TARGET_DEFAULTS.keys) do
+    def late_allowance_seconds = late_grace_minutes * 60 + 59
+    def early_leave_allowance_seconds = early_leave_grace_minutes * 60 + 59
+  end
 
   validates :name, presence: true
   validates :timezone, inclusion: { in: ->(_) { ActiveSupport::TimeZone.all.map { |z| z.tzinfo.name } }, message: "isn't a known time zone" }
@@ -94,6 +98,25 @@ class Organization < ApplicationRecord
       return false
     end
     update(settings: settings.merge("targets" => parsed.transform_keys(&:to_s)))
+  end
+
+  # --- The company time zone: every agent, wherever they work, is scheduled and measured in it ---
+
+  def update_time_zone(name)
+    return true if update(timezone: name.to_s)
+    restore_attributes
+    false
+  end
+
+  # "Eastern Time (US & Canada)" for America/New_York, falling back to the zone's own name.
+  def time_zone_label = self.class.friendly_zone(timezone)&.name || timezone
+
+  # Several Rails names can share one underlying zone (Osaka, Sapporo and Tokyo are all Asia/Tokyo): prefer the one
+  # named for the city in the zone's own name.
+  def self.friendly_zone(tzinfo_name)
+    candidates = ActiveSupport::TimeZone.all.select { |zone| zone.tzinfo.name == tzinfo_name }
+    city = tzinfo_name.to_s.split("/").last.to_s.tr("_", " ")
+    candidates.find { |zone| zone.name == city } || candidates.first
   end
 
   private

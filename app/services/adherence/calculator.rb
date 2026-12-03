@@ -11,7 +11,7 @@ module Adherence
     Report = Struct.new(
       :scheduled, :shift, :excluded,                                  # excluded: nil, :absent or :full_day_off
       :logged_seconds, :cft_seconds, :cft_percent, :cft_below, :cft_gap, :breakdown,
-      :tst_target_seconds, :tst_state, :finished,                     # tst_state: :none :excluded :met :on_track :cannot_reach :short
+      :tst_target_seconds, :tst_reduced, :tst_state, :finished,       # tst_state: :none :excluded :met :on_track :cannot_reach :short
       :scheduled_seconds, :adherent_seconds, :adherence_percent, :scheduled_now,
       :out_now, :out_seconds, :late, :early, :absent, :absence_due, :login_at, :flags,
       keyword_init: true
@@ -46,7 +46,7 @@ module Adherence
         cft_below: below_cft?(excluded, cft_seconds, logged_seconds),
         cft_gap: below_cft?(excluded, cft_seconds, logged_seconds) ? (@targets.cft_percent - cft_seconds * 100.0 / logged_seconds).round(1) : nil,
         breakdown: breakdown(logged),
-        tst_target_seconds: tst_target_seconds, tst_state: tst_state(excluded, logged_seconds), finished: finished?(excluded),
+        tst_target_seconds: tst_target_seconds, tst_reduced: tst_reduced_by_allowances?, tst_state: tst_state(excluded, logged_seconds), finished: finished?(excluded),
         scheduled_seconds: scheduled_seconds, adherent_seconds: adherent_seconds,
         adherence_percent: scheduled_seconds.zero? ? nil : (adherent_seconds * 100.0 / scheduled_seconds).round(1),
         scheduled_now: scheduled_now,
@@ -76,10 +76,24 @@ module Adherence
             .map { |name, intervals| [ name, intervals.sum(&:seconds) ] }.sort_by { |name, seconds| [ -seconds, name ] }
     end
 
-    # The TST target for the day: the target less any PTO / VTO (time they weren't scheduled to be there).
+    # The TST an agent must reach today. Start from the target less any PTO / VTO (time they weren't scheduled to be there).
+    # An agent may start up to the late allowance after the shift begins and leave up to the early allowance before it
+    # ends, so if the schedule is so short that even that couldn't reach the target, they must reach whatever the
+    # schedule allows (the shift less time off and both allowances).
     def tst_target_seconds
       return nil unless @tl.scheduled? && !@tl.clipped?
-      [ @targets.tst_minutes * 60 - @tl.off_seconds, 0 ].max
+      [ [ tst_wanted_seconds, tst_least_possible_seconds ].min, 0 ].max
+    end
+
+    # True when the allowances (not just PTO / VTO) are what brought the required TST below the target.
+    def tst_reduced_by_allowances?
+      @tl.scheduled? && !@tl.clipped? && tst_least_possible_seconds < tst_wanted_seconds
+    end
+
+    def tst_wanted_seconds = @targets.tst_minutes * 60 - @tl.off_seconds
+
+    def tst_least_possible_seconds
+      (@tl.shift.finish - @tl.shift.start) - @tl.off_seconds - @targets.late_allowance_seconds - @targets.early_leave_allowance_seconds
     end
 
     def finished?(excluded)

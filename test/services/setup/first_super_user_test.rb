@@ -13,7 +13,7 @@ class Setup::FirstSuperUserTest < ActiveSupport::TestCase
     result = Setup::FirstSuperUser.call(ENV_VALUES)
     assert result.ok?, result.errors.to_sentence
     user = result.user.reload
-    assert_equal [ "super_user", "Pat Example", "pat@example.test", "Test Company", "America/Chicago" ],
+    assert_equal [ "super_user", "Pat Example", "pat@example.test", "Test Company", "America/New_York" ],
                  [ user.role, user.full_name, user.email_address, user.organization.name, user.organization.timezone ]
     assert user.active
     assert_nil user.team

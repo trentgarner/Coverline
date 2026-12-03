@@ -3,7 +3,7 @@
 Live agent status, time in status, adherence against the schedule, and team totals on one screen.
 The full plan is in `coverline-build-plan.md` (source of truth); it is built one phase at a time.
 
-**Stack:** Rails 8.1 · Ruby 3.4.11 · PostgreSQL 17 · Hotwire · Bootstrap 5 · Pundit · Solid Cable / Queue / Cache (all in the one Postgres database)
+**Stack:** Rails 8.1 · Ruby 3.4.13 · PostgreSQL 17 · Hotwire · Bootstrap 5 · Pundit · Solid Cable / Queue / Cache (all in the one Postgres database)
 
 ## Status
 
@@ -18,7 +18,7 @@ The full plan is in `coverline-build-plan.md` (source of truth); it is built one
 ## Run it locally
 
 ```sh
-rvm use 3.4.11
+rvm use 3.4.13
 bundle install
 yarn install
 bin/rails db:create db:migrate db:seed
@@ -74,8 +74,16 @@ footer gives team CFT and adherence, counts for late, left early, absent and out
   for adherence, and isn't held to the TST target (the part after midnight isn't counted anywhere yet).
 - **PTO and VTO** are not scheduled time: they leave the adherence total and lower that day's TST target by the same time.
   A full day of either excludes the agent from absence, adherence, TST and CFT.
-- **Settings** (Admin and Super User) holds the TST and CFT targets and the grace periods for late, left early, absent and
-  out of adherence. Changes apply to today's board straight away. Break and lunch limits are the time limit on each status.
+- **Settings** (Admin and Super User) holds the TST and CFT targets, the grace periods for late, left early, absent and
+  out of adherence, and the company time zone. Changes apply to today's board straight away. Break and lunch limits are
+  the time limit on each status.
+- **Late and left early count whole minutes**: a grace of 3 allows up to 3 minutes 59 seconds, and 4:00 is late (or early).
+  The same allowances apply to TST: the TST an agent must reach is the target, unless the schedule is so short that an agent
+  using both allowances (late start and early leave) couldn't reach it, in which case it is whatever the schedule allows
+  (on a 9-5 shift with an 8 hour target that is 7h 52m 02s). PTO and VTO lower it further.
+- **Company time zone**: one per company, default Eastern Time (New York). Every agent, wherever in the world they work,
+  is scheduled and measured in it: a 9:00 shift is 9:00 in the company's zone for everyone. Admins and Super Users can change
+  it under Settings; that moves every schedule in real time, so set it once at the start.
 - **Absences**: automatic when nobody has logged in a set time after shift start (removed again if they log in, when it
   becomes a late login); a manager (their own teams), admin or Super User can also mark one, ahead of time or after, on the
   agent's page.
@@ -106,7 +114,7 @@ COVERLINE_SUPER_EMAIL='<email>' COVERLINE_SUPER_PASSWORD='<password, at least 8 
   bin/rails coverline:create_super_user
 ```
 
-`COVERLINE_ORG_TIMEZONE` is optional (default `America/Chicago`). The task refuses to run if a Super User already exists, never
+`COVERLINE_ORG_TIMEZONE` is optional (default `America/New_York`, Eastern Time). The task refuses to run if a Super User already exists, never
 prints the password, and stores only its digest. Afterwards delete `COVERLINE_SUPER_PASSWORD` from the environment. The
 password can be changed later under Agents → Edit on your own record.
 

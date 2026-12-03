@@ -47,6 +47,9 @@ class MatrixTest < ActiveSupport::TestCase
       ->(u) { OrganizationPolicy.new(u, :organization).manage_integration? } ],
     [ "Manage org settings", [ false, false, false, true ],
       ->(u) { OrganizationPolicy.new(u, :organization).manage_settings? } ],
+    # The plan's table lists org settings as Super User only; the product owner chose to let Admins set the company time zone too.
+    [ "Change the company time zone", [ false, false, true, true ],
+      ->(u) { OrganizationPolicy.new(u, :organization).update_time_zone? } ],
     [ "See audit log", [ false, false, true, true ],
       ->(u) { AuditLogPolicy.new(u, :audit_log).index? } ],
     # Section 7 puts Targets under Admin and Super User (see the note on section 2 vs 7 in the Phase 1 summary)

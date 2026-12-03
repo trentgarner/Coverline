@@ -23,6 +23,22 @@ class SettingsController < ApplicationController
     end
   end
 
+  # The company time zone. Everyone (agents can work from anywhere) is scheduled and measured in it.
+  def time_zone
+    authorize :organization, :update_time_zone?
+    @organization = current_user.organization
+    before = @organization.timezone
+    if @organization.update_time_zone(params[:time_zone])
+      AuditLog.record!(current_user, "updated", @organization, "timezone" => [ before, @organization.timezone ]) if before != @organization.timezone
+      Board::Broadcaster.refresh_organization(@organization)
+      Board::Broadcaster.roster_changed(@organization, @organization.teams.to_a)
+      redirect_to settings_path, notice: "The company time zone is now #{@organization.time_zone_label}."
+    else
+      @form = form_values(@organization.targets)
+      render :show, status: :unprocessable_entity
+    end
+  end
+
   private
 
   def settings_params

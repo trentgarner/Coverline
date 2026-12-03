@@ -66,7 +66,7 @@ module Flags
     def late(findings)
       start = @tl.effective_start
       arrived = login_at || @tl.horizon
-      return unless arrived > start && arrived - start > @targets.late_grace_minutes * 60
+      return unless arrived - start > @targets.late_allowance_seconds
       findings.late = [ start, arrived ]
       findings.flags << Flag.new(kind: "late_login", occurred_at: start, minutes: (arrived - start) / 60)
     end
@@ -81,7 +81,7 @@ module Flags
       logout = last[1]
       return unless logout < @tl.horizon
       finish = @tl.effective_end
-      return unless logout < finish - @targets.early_leave_grace_minutes * 60
+      return unless finish - logout > @targets.early_leave_allowance_seconds
       return unless @tl.now >= finish || @tl.expected_at(logout) == "working"
       findings.early = [ logout, finish ]
       findings.flags << Flag.new(kind: "early_logout", occurred_at: logout, minutes: (finish - logout) / 60)

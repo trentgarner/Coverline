@@ -38,7 +38,9 @@ Rails.application.routes.draw do
   resources :audit_logs, only: :index
 
   # Admin and Super User: the targets and grace periods the board holds agents to.
-  resource :settings, only: %i[show update]
+  resource :settings, only: %i[show update] do
+    patch :time_zone
+  end
 
   get "board", to: "board#show", as: :board
 

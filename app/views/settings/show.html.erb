@@ -1,6 +1,6 @@
 <% content_for :title, "Settings" %>
 <h1 class="h3 mb-1">Settings</h1>
-<p class="text-body-secondary">for <%= @organization.name %> · times are in <%= @organization.timezone %></p>
+<p class="text-body-secondary">for <%= @organization.name %> · all times are in <%= @organization.time_zone_label %></p>
 
 <% if @organization.errors.any? %>
   <div class="alert alert-danger" id="settings-errors"><ul class="mb-0"><% @organization.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul></div>
@@ -15,7 +15,8 @@
           <%= label_tag :tst_hours, "TST target (hours)", class: "form-label" %>
           <%= number_field_tag :tst_hours, @form[:tst_hours], step: "any", min: 0.5, max: 24, class: "form-control" %>
           <div class="form-text">Total session time: hours logged in (any status but Offline). An agent who finishes the day below it is flagged. Default 8.
-            PTO and VTO lower it for that day by the same time.</div>
+            PTO and VTO lower it for that day by the same time. The late-start and early-leave allowances below also count: if the shift is no longer than
+            the target, an agent who uses both allowances still meets it.</div>
         </div>
         <div class="col-sm-6">
           <%= label_tag :cft_percent, "CFT target (%)", class: "form-label" %>
@@ -33,12 +34,12 @@
         <div class="col-sm-6">
           <%= label_tag :late_grace_minutes, "Late login", class: "form-label" %>
           <%= number_field_tag :late_grace_minutes, @form[:late_grace_minutes], step: 1, min: 0, max: 240, class: "form-control" %>
-          <div class="form-text">Late when the first login is more than this after shift start. Default 3.</div>
+          <div class="form-text">Counted in whole minutes: 3 allows up to 3 minutes 59 seconds after shift start; 4:00 is late. Default 3.</div>
         </div>
         <div class="col-sm-6">
           <%= label_tag :early_leave_grace_minutes, "Left early", class: "form-label" %>
           <%= number_field_tag :early_leave_grace_minutes, @form[:early_leave_grace_minutes], step: 1, min: 0, max: 240, class: "form-control" %>
-          <div class="form-text">Left early when they go offline more than this before shift end and don't come back. Default 3.</div>
+          <div class="form-text">Counted in whole minutes: 3 allows leaving up to 3 minutes 59 seconds before shift end; 4:00 is left early. Default 3.</div>
         </div>
         <div class="col-sm-6">
           <%= label_tag :absence_after_minutes, "Absent after", class: "form-label" %>
@@ -56,4 +57,23 @@
 
   <%= submit_tag "Save targets", name: nil, class: "btn btn-primary" %>
   <span class="text-body-secondary small ms-2">Changes apply to today's board straight away and to every day going forward.</span>
+<% end %>
+
+<%= form_with url: time_zone_settings_path, method: :patch, id: "time-zone-form", class: "mt-5" do %>
+  <div class="card mb-3" style="max-width: 46rem">
+    <div class="card-header fw-semibold">Company time zone</div>
+    <div class="card-body">
+      <%= label_tag :time_zone, "Time zone", class: "form-label" %>
+      <%= select_tag :time_zone, options_for_select(time_zone_options(@organization), @organization.timezone), class: "form-select" %>
+      <div class="form-text">
+        Everyone is scheduled and measured in this one time zone, wherever in the world they actually work: a 9:00 shift is 9:00 here for every agent.
+        Agents can work from anywhere; only the company's time zone matters. It follows daylight saving time where that applies.
+      </div>
+      <div class="alert alert-warning small mt-3 mb-0">
+        Changing it moves every schedule in real time (a 9:00 shift becomes 9:00 in the new zone) and changes what "today" means.
+        It is meant to be set once, when you start.
+      </div>
+    </div>
+  </div>
+  <%= submit_tag "Save time zone", name: nil, class: "btn btn-outline-primary", data: { turbo_confirm: "Change the company time zone? Every schedule will move with it." } %>
 <% end %>

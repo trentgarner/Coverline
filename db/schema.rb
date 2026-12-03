@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_03_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_03_180000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -56,7 +56,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_150000) do
 
   create_table "organizations", force: :cascade do |t|
     t.string "name", null: false
-    t.string "timezone", default: "America/Chicago", null: false
+    t.string "timezone", default: "America/New_York", null: false
     t.jsonb "settings", default: {}, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false

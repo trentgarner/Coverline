@@ -125,4 +125,27 @@ class OrganizationTest < ActiveSupport::TestCase
     assert org.update_targets(GOOD_TARGETS.merge(tst_hours: "24", cft_percent: "100", late_grace_minutes: "0", absence_after_minutes: "720"))
     assert org.update_targets(GOOD_TARGETS.merge(tst_hours: "0.5", cft_percent: "1"))
   end
+
+  # --- the company time zone ---
+
+  test "a new company starts on Eastern Time" do
+    assert_equal "America/New_York", Organization.new.timezone
+    assert_equal "Eastern Time (US & Canada)", Organization.new.time_zone_label
+  end
+
+  test "the time zone can be changed to any real zone, and a bad one is refused and leaves it alone" do
+    org = organizations(:summit)
+    assert org.update_time_zone("Asia/Tokyo")
+    assert_equal "Asia/Tokyo", org.reload.timezone
+    assert_not org.update_time_zone("Mars/Olympus")
+    assert_equal "Asia/Tokyo", org.timezone, "the in-memory value is put back"
+    assert_not org.update_time_zone("")
+    assert_equal "Asia/Tokyo", org.reload.timezone
+    assert_equal "America/New_York", organizations(:other).timezone
+  end
+
+  test "the time zone label is the friendly name, falling back to the plain name" do
+    assert_equal "Central Time (US & Canada)", organizations(:summit).time_zone_label
+    assert_equal "Tokyo", Organization.new(timezone: "Asia/Tokyo").time_zone_label
+  end
 end

@@ -135,6 +135,86 @@ class SettingsTest < ActionDispatch::IntegrationTest
     assert_equal 0, Absence.count, "an automatic absence goes away when it is no longer due"
   end
 
+  # --- the company time zone ---
+
+  test "agents and managers can't change the company time zone" do
+    [ agent, manager ].each do |user|
+      sign_in_as user
+      patch time_zone_settings_path, params: { time_zone: "Asia/Tokyo" }
+      assert_redirected_to root_path
+    end
+    assert_equal "America/Chicago", organizations(:summit).reload.timezone
+  end
+
+  test "an admin and a Super User can change it, it's audited, and the page says so" do
+    sign_in_as admin
+    get settings_path
+    assert_select "#time-zone-form select#time_zone option[selected][value='America/Chicago']"
+    patch time_zone_settings_path, params: { time_zone: "America/New_York" }
+    assert_redirected_to settings_path
+    assert_equal "The company time zone is now Eastern Time (US & Canada).", flash[:notice]
+    assert_equal "America/New_York", organizations(:summit).reload.timezone
+    log = AuditLog.where(action: "updated", target_type: "Organization").last
+    assert_equal [ admin, { "timezone" => [ "America/Chicago", "America/New_York" ] } ], [ log.user, log.changes_hash ]
+    sign_out
+    sign_in_as super_user
+    patch time_zone_settings_path, params: { time_zone: "Europe/London" }
+    assert_equal "Europe/London", organizations(:summit).reload.timezone
+  end
+
+  test "a time zone that doesn't exist is refused and nothing changes" do
+    sign_in_as admin
+    patch time_zone_settings_path, params: { time_zone: "Mars/Olympus" }
+    assert_response :unprocessable_entity
+    assert_select "#settings-errors li", text: /Timezone isn't a known time zone/
+    assert_equal "America/Chicago", organizations(:summit).reload.timezone
+    assert_no_difference "AuditLog.count" do
+      patch time_zone_settings_path, params: { time_zone: "" }
+    end
+  end
+
+  test "choosing the zone it already has changes nothing and writes no audit entry" do
+    sign_in_as admin
+    assert_no_difference "AuditLog.count" do
+      patch time_zone_settings_path, params: { time_zone: "America/Chicago" }
+    end
+    assert_redirected_to settings_path
+  end
+
+  test "one company's time zone doesn't touch another's" do
+    sign_in_as users(:other_admin)
+    patch time_zone_settings_path, params: { time_zone: "Asia/Tokyo" }
+    assert_equal "Asia/Tokyo", organizations(:other).reload.timezone
+    assert_equal "America/Chicago", organizations(:summit).reload.timezone
+  end
+
+  test "every page shows the company's time zone, so agents anywhere in the world see the same clock" do
+    travel_to Time.utc(2026, 11, 2, 16, 0)                                    # 10:00 AM Central, 11:00 AM Eastern, 1:00 AM next day in Tokyo
+    put_event(agent, :available, "09:00")
+    sign_in_as agent
+    get agent_path(agent)
+    assert_select "#company-zone", text: "CST"
+    assert_select "#company-zone[title=?]", "All times are in Central Time (US & Canada)"
+    assert_select "#todays-events td", text: /9:00:00 AM/
+    sign_out
+    sign_in_as admin
+    patch time_zone_settings_path, params: { time_zone: "Asia/Tokyo" }
+    sign_out
+    sign_in_as agent                                                           # the same agent, wherever they are, now sees Tokyo time
+    get agent_path(agent)
+    assert_select "#company-zone", text: "JST"
+    assert_select "#todays-events td", text: /12:00:00 AM/                     # the same 9:00 AM Central moment is midnight on the Tokyo clock
+  end
+
+  test "changing the zone moves where a schedule sits in real time, since a 9:00 shift means 9:00 in the company's zone" do
+    schedule_day(agent)                                                         # 9:00-17:00 on Nov 2
+    travel_to at("10:00")
+    chicago_start = Board::Snapshot.rows_for([ agent ], now: at("10:00")).first.window.start
+    organizations(:summit).update_time_zone("America/New_York")
+    eastern_start = Board::Snapshot.rows_for([ agent.reload ], now: at("10:00")).first.window.start
+    assert_equal 3600, chicago_start - eastern_start                            # 9:00 Eastern is an hour before 9:00 Central
+  end
+
   private
 
   def put_event(user, status, clock)

@@ -45,6 +45,10 @@
             <div class="d-flex justify-content-between"><span>TST</span>
               <strong class="<%= 'text-danger' if @report.tst_flagged? %>"><%= hours_minutes(@report.logged_seconds) %><%= " of #{hours_minutes(@report.tst_target_seconds)}" if @report.tst_target_seconds %></strong></div>
             <div class="text-body-secondary"><%= tst_state_text(@report) %></div>
+            <% if @report.tst_reduced %>
+              <div class="text-body-secondary">The target is <%= hours_minutes(targets.tst_minutes * 60) %>, but a start up to <%= targets.late_grace_minutes %>:59 late and
+                leaving up to <%= targets.early_leave_grace_minutes %>:59 early are allowed, so <%= hours_minutes(@report.tst_target_seconds) %> counts as met.</div>
+            <% end %>
           </li>
           <li class="list-group-item" id="stat-cft">
             <div class="d-flex justify-content-between"><span>CFT</span>

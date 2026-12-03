@@ -11,7 +11,7 @@ module Setup
       password: "COVERLINE_SUPER_PASSWORD"
     }.freeze
     TIMEZONE_ENV = "COVERLINE_ORG_TIMEZONE".freeze
-    DEFAULT_TIMEZONE = "America/Chicago".freeze
+    DEFAULT_TIMEZONE = "America/New_York".freeze
 
     Result = Struct.new(:user, :errors) do
       def ok? = errors.empty?

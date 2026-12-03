@@ -148,7 +148,8 @@ class AdherenceBoardTest < ActionDispatch::IntegrationTest
     sign_in_as admin
     get agent_path(@alex)
     assert_select "#day-numbers #stat-adherence"
-    assert_select "#stat-tst", text: /4h 50m of 8h 00m/
+    assert_select "#stat-tst", text: /4h 50m of 7h 52m/                                      # 8h less the 3:59 + 3:59 allowances on a 9-5 shift
+    assert_select "#stat-tst", text: /up to 3:59 late and\s+leaving up to 3:59 early are allowed, so 7h 52m counts as met/
     assert_select "#stat-tst", text: /can still reach|can't reach/
     assert_select "#stat-cft", text: /target 80%/
     assert_select "#stat-cft", text: /Break 30m/

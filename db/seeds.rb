@@ -10,7 +10,7 @@ end
 
 PASSWORD = "password".freeze
 
-org = Organization.find_or_create_by!(name: "Summit Sales Co (fake)") { |o| o.timezone = "America/Chicago" }
+org = Organization.find_or_create_by!(name: "Summit Sales Co (fake)") { |o| o.timezone = "America/New_York" }
 
 teams = [ "Sales Team A", "Sales Team B", "Sales Team C" ].index_with do |name|
   Team.find_or_create_by!(organization: org, name: name)

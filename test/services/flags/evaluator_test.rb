@@ -10,17 +10,19 @@ class Flags::EvaluatorTest < ActiveSupport::TestCase
 
   # --- late login ---
 
+  # The grace counts whole minutes: a grace of 3 allows up to 3 minutes 59 seconds, and 4:00 is late.
   test "on time, or within the grace, is not late" do
     assert_nil report(events: events_for([ :available, "09:00", nil ]), now: "10:00").late
-    assert_nil report(events: events_for([ :available, "09:03", nil ]), now: "10:00").late            # exactly the 3 minute grace
-    assert_empty flags_of(report(events: events_for([ :available, "09:03", nil ]), now: "10:00"), "late_login")
+    assert_nil report(events: events_for([ :available, "09:03", nil ]), now: "10:00").late
+    assert_nil report(events: events_for([ :available, "09:03:59", nil ]), now: "10:00").late         # 3m59s: still allowed
+    assert_empty flags_of(report(events: events_for([ :available, "09:03:59", nil ]), now: "10:00"), "late_login")
   end
 
-  test "one second past the grace is late, with the gap from shift start to login" do
-    r = report(events: [ FakeEvent.new(1, at("09:03") + 1, nil, STATUSES[:available]) ], now: "10:00")
-    assert_equal [ secs("09:00"), secs("09:03") + 1 ], r.late
+  test "a full minute past the grace is late, with the gap from shift start to login" do
+    r = report(events: events_for([ :available, "09:04", nil ]), now: "10:00")                       # 4:00 late
+    assert_equal [ secs("09:00"), secs("09:04") ], r.late
     late = flags_of(r, "late_login").sole
-    assert_equal [ secs("09:00"), 3 ], [ late.occurred_at, late.minutes ]
+    assert_equal [ secs("09:00"), 4 ], [ late.occurred_at, late.minutes ]
   end
 
   test "late by ten minutes: marker from 9:00 to 9:10, and 10 minutes out of adherence" do
@@ -34,6 +36,8 @@ class Flags::EvaluatorTest < ActiveSupport::TestCase
 
   test "not logged in yet: the late marker grows with the clock once past the grace" do
     assert_nil report(events: [], now: "09:03").late
+    assert_nil report(events: [], now: "09:03:59").late
+    assert_equal [ secs("09:00"), secs("09:04") ], report(events: [], now: "09:04").late
     r = report(events: [], now: "09:20")
     assert_equal [ secs("09:00"), secs("09:20") ], r.late
     assert_nil r.login_at
@@ -113,10 +117,12 @@ class Flags::EvaluatorTest < ActiveSupport::TestCase
     assert_equal [ secs("14:00"), 180 ], [ early.occurred_at, early.minutes ]
   end
 
-  test "leaving within the grace of the shift end is not leaving early; one second before is" do
+  test "leaving within the grace of the shift end is not leaving early; a full minute more is" do
     assert_nil report(events: events_for([ :available, "09:00", "16:57" ], [ :offline, "16:57", nil ]), now: "17:30").early
-    r = report(events: [ FakeEvent.new(1, at("09:00"), at("16:57") - 1, STATUSES[:available]), FakeEvent.new(2, at("16:57") - 1, nil, STATUSES[:offline]) ], now: "17:30")
-    assert_equal [ secs("16:57") - 1, secs("17:00") ], r.early
+    assert_nil report(events: events_for([ :available, "09:00", "16:56:01" ], [ :offline, "16:56:01", nil ]), now: "17:30").early   # 3m59s early: allowed
+    r = report(events: events_for([ :available, "09:00", "16:56" ], [ :offline, "16:56", nil ]), now: "17:30")                    # 4:00 early
+    assert_equal [ secs("16:56"), secs("17:00") ], r.early
+    assert_equal 4, flags_of(r, "early_logout").sole.minutes
   end
 
   test "coming back removes the marker" do

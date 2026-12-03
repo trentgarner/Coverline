@@ -48,45 +48,67 @@ class Adherence::CalculatorTest < ActiveSupport::TestCase
     assert_equal 3600, r.logged_seconds                           # midnight to 1:00, not 3 hours
   end
 
-  test "TST state while the day is running: on track exactly when the target can still be reached" do
-    # 9:00-12:00 logged = 3h; 5h of shift left; 3 + 5 = 8h = target, so still reachable
+  # Agents may start up to 3:59 late and leave up to 3:59 early (the defaults), so on a 9-5 shift (exactly the 8h target) the TST
+  # that must be reached is 8h less those two allowances: 28,800 - 239 - 239 = 28,322 seconds, or 7h 52m 02s.
+  test "the required TST is the target, less the allowed late start and early leave when the shift is no longer than that" do
+    assert_equal 28_322, report(events: [], now: "10:00").tst_target_seconds                       # a 9-5 shift: 8h less 7m58s
+    long_shift = window(finish: "17:30", blocks: [])                                               # 8h30: plenty of slack, so the plain 8h
+    assert_equal 28_800, report(events: [], now: "10:00", shift: long_shift).tst_target_seconds
+    short_shift = window(start: "09:00", finish: "16:00", blocks: [])                              # 7h shift: 7h less 7m58s = 24,722
+    assert_equal 24_722, report(events: [], now: "10:00", shift: short_shift).tst_target_seconds
+    assert_equal 28_800 - 118, report(events: [], now: "10:00", targets: targets(late_grace_minutes: 0, early_leave_grace_minutes: 0)).tst_target_seconds   # a grace of 0 allows 0:59 each
+    # the allowances are the editable grace periods: 10 minutes each (10:59) comes to 1,318 seconds
+    assert_equal 28_800 - 1_318, report(events: [], now: "10:00", targets: targets(late_grace_minutes: 10, early_leave_grace_minutes: 10)).tst_target_seconds
+  end
+
+  test "TST state while the day is running: on track while the required TST can still be reached" do
+    # logged in at 9:00: at noon 3h logged + 5h left = 8h >= 7h52m02s
     assert_equal :on_track, report(events: events_for([ :available, "09:00", nil ]), now: "12:00").tst_state
-    # logged in at 9:01: 2h59 + 5h = 7h59 < 8h, can no longer be reached
-    assert_equal :cannot_reach, report(events: events_for([ :available, "09:01", nil ]), now: "12:00").tst_state
-    # a 9-5 shift is exactly 8h, so being late at all makes it unreachable, even before they've logged in
-    assert_equal :cannot_reach, report(events: [], now: "09:30").tst_state
+    # logged in L seconds late: 8h - L must be >= 28,322, so up to 478 seconds (7m58s) late is still on track...
+    assert_equal :on_track, report(events: events_for([ :available, "09:07:58", nil ]), now: "12:00").tst_state
+    # ...and one second more is not
+    assert_equal :cannot_reach, report(events: events_for([ :available, "09:07:59", nil ]), now: "12:00").tst_state
+    # not logged in yet counts the same way: at 9:07:00 there are still 28,380 seconds of shift left
+    assert_equal :on_track, report(events: [], now: "09:07").tst_state
+    assert_equal :cannot_reach, report(events: [], now: "09:08").tst_state                          # 28,320 left < 28,322
   end
 
   test "can the target still be reached: time off ahead of now isn't time they can log in for" do
-    shift = window(blocks: [ [ "vto", "15:00", "17:00" ] ])                  # target 8h less 2h = 6h; 9:00-15:00 is exactly 6h
-    # at noon: 3h logged + (5h left of the shift, less 2h of VTO) = 6h: just reachable
+    shift = window(blocks: [ [ "vto", "15:00", "17:00" ] ])                  # target 8h less 2h of VTO = 21,600; less 478 for the allowances = 21,122
+    assert_equal 21_122, report(events: [], now: "12:00", shift: shift).tst_target_seconds
+    # at noon: 3h logged + (5h left of the shift, less 2h of VTO) = 6h = 21,600: reachable, and exactly 478 seconds of lateness is the limit
     assert_equal :on_track, report(events: events_for([ :available, "09:00", nil ]), now: "12:00", shift: shift).tst_state
-    # one minute late: 2h59 + 3h = 5h59 < 6h
-    assert_equal :cannot_reach, report(events: events_for([ :available, "09:01", nil ]), now: "12:00", shift: shift).tst_state
+    assert_equal :on_track, report(events: events_for([ :available, "09:07:58", nil ]), now: "12:00", shift: shift).tst_state
+    assert_equal :cannot_reach, report(events: events_for([ :available, "09:08", nil ]), now: "12:00", shift: shift).tst_state
   end
 
   test "can the target still be reached: PTO that straddles now only counts the part still ahead" do
-    shift = window(blocks: [ [ "pto", "11:00", "13:00" ] ])                  # target 6h; at noon, 1h of the PTO is behind us, 1h ahead
-    # now 12:00: logged 3h; left 5h less the 1h of PTO still ahead = 4h; 3 + 4 = 7h >= 6h
+    shift = window(blocks: [ [ "pto", "11:00", "13:00" ] ])                  # required 21,122 (as above); at noon 1h of the PTO is behind us, 1h ahead
+    # now 12:00: logged 3h; left 5h less the 1h of PTO still ahead = 4h (14,400); 10,800 + 14,400 = 25,200 >= 21,122
     assert_equal :on_track, report(events: events_for([ :available, "09:00", nil ]), now: "12:00", shift: shift).tst_state
-    # logged in 9:00-11:00 then offline: 2h + 4h = 6h, exactly reachable
+    # logged in 9:00-11:00 then offline: 7,200 + 14,400 = 21,600 >= 21,122
     assert_equal :on_track, report(events: events_for([ :available, "09:00", "11:00" ], [ :offline, "11:00", nil ]), now: "12:00", shift: shift).tst_state
-    # logged in at 9:01 and offline from 11:00: 1h59 + 4h = 5h59, no longer reachable
-    assert_equal :cannot_reach, report(events: events_for([ :available, "09:01", "11:00" ], [ :offline, "11:00", nil ]), now: "12:00", shift: shift).tst_state
+    # logged 7,200 - L: needs 21,122 - 14,400 = 6,722, so L can be at most 478 seconds
+    assert_equal :on_track, report(events: events_for([ :available, "09:07:58", "11:00" ], [ :offline, "11:00", nil ]), now: "12:00", shift: shift).tst_state
+    assert_equal :cannot_reach, report(events: events_for([ :available, "09:07:59", "11:00" ], [ :offline, "11:00", nil ]), now: "12:00", shift: shift).tst_state
   end
 
   test "can the target still be reached: PTO that is already over doesn't count against the time left" do
-    shift = window(blocks: [ [ "pto", "09:00", "11:00" ] ])                  # target 6h; shift effectively 11:00-17:00
-    assert_equal :on_track, report(events: events_for([ :available, "11:00", nil ]), now: "12:00", shift: shift).tst_state     # 1h + 5h = 6h
-    assert_equal :cannot_reach, report(events: events_for([ :available, "11:01", nil ]), now: "12:00", shift: shift).tst_state # 59m + 5h
+    shift = window(blocks: [ [ "pto", "09:00", "11:00" ] ])                  # required 21,122; the agent is expected from 11:00
+    assert_equal :on_track, report(events: events_for([ :available, "11:00", nil ]), now: "12:00", shift: shift).tst_state     # 3,600 + 18,000 = 21,600
+    assert_equal :on_track, report(events: events_for([ :available, "11:07:58", nil ]), now: "12:00", shift: shift).tst_state  # 21,122 exactly
+    assert_equal :cannot_reach, report(events: events_for([ :available, "11:08", nil ]), now: "12:00", shift: shift).tst_state
   end
 
-  test "TST state at the end of the day: met at the target, short below it" do
+  test "TST state at the end of the day: met at the required TST, short below it" do
     assert_equal :met, report(events: events_for([ :available, "09:00", "17:00" ]), now: "17:30").tst_state
-    short = report(events: events_for([ :available, "09:00", "16:59" ], [ :offline, "16:59", nil ]), now: "17:30")
-    assert_equal :short, short.tst_state                          # 7h59
+    # 9:00 to 16:52:02 is exactly 28,322 seconds: met. One second less is short.
+    assert_equal :met, report(events: events_for([ :available, "09:00", "16:52:02" ], [ :offline, "16:52:02", nil ]), now: "17:30").tst_state
+    short = report(events: events_for([ :available, "09:00", "16:52:01" ], [ :offline, "16:52:01", nil ]), now: "17:30")
+    assert_equal :short, short.tst_state
     assert short.finished
     assert short.end_of_day?
+    assert_equal :short, report(events: events_for([ :available, "09:00", "16:00" ], [ :offline, "16:00", nil ]), now: "17:30").tst_state   # 7h
   end
 
   test "TST is met as soon as the target is reached, even with the shift still running" do
@@ -99,8 +121,8 @@ class Adherence::CalculatorTest < ActiveSupport::TestCase
   test "PTO or VTO lowers that day's TST target by the same time" do
     shift = window(finish: "17:00", blocks: [ [ "vto", "15:00", "17:00" ] ])
     r = report(events: events_for([ :available, "09:00", "15:00" ], [ :offline, "15:00", nil ]), now: "17:30", shift: shift)
-    assert_equal 6 * 3600, r.tst_target_seconds                   # 8h less 2h of VTO
-    assert_equal :met, r.tst_state                                # 6h logged
+    assert_equal 21_122, r.tst_target_seconds                     # 8h less 2h of VTO = 21,600, less the 478 seconds of allowances
+    assert_equal :met, r.tst_state                                # 6h logged (21,600)
     assert r.finished
   end
 
