@@ -1,5 +1,13 @@
 # Fake data only: invented company, teams and people. Safe to run repeatedly.
 # Everyone signs in with the password below (development only).
+#
+# Never runs in production: `db:prepare` seeds a brand-new database, so without this a first deploy
+# would create these accounts, with a known password, on the live site.
+if Rails.env.production?
+  puts "Skipping db/seeds.rb in production: it only contains fake development data."
+  return
+end
+
 PASSWORD = "password".freeze
 
 org = Organization.find_or_create_by!(name: "Summit Sales Co (fake)") { |o| o.timezone = "America/Chicago" }

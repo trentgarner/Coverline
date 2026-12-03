@@ -27,7 +27,7 @@ bin/dev            # Rails server + Sass watcher -> http://localhost:3000
 
 Seeded fake logins (password `password`): `super@example.com` (Super User), `admin@example.com` (Admin),
 `maya@example.com` (Manager of Teams A and B), `marco@example.com` (Manager of Team C), and 24 agents
-(e.g. `alex.dunmore@example.com`), plus 8 colored statuses with phone codes. Seed data is all invented.
+(e.g. `alex.dunmore@example.com`), plus 8 colored statuses with phone codes. Seed data is all invented, and `db/seeds.rb` does nothing in production.
 
 ## Live events (Phase 3)
 
