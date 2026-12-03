@@ -69,6 +69,21 @@ bin/rails test:system    # real headless Chrome: status preview, drag-reorder, p
 
 `test/policies/matrix_test.rb` is the permission matrix from plan section 2, row by row.
 
+## First login in production
+
+Production starts empty (the seed file does nothing there), so the first organization and Super User are created once,
+on purpose, from environment variables. Set these (in Railway's Variables, or on the command line), then run the task:
+
+```sh
+COVERLINE_ORG_NAME='<company name>' COVERLINE_FIRST_NAME='<first>' COVERLINE_LAST_NAME='<last>' \
+COVERLINE_SUPER_EMAIL='<email>' COVERLINE_SUPER_PASSWORD='<password, at least 8 characters>' \
+  bin/rails coverline:create_super_user
+```
+
+`COVERLINE_ORG_TIMEZONE` is optional (default `America/Chicago`). The task refuses to run if a Super User already exists, never
+prints the password, and stores only its digest. Afterwards delete `COVERLINE_SUPER_PASSWORD` from the environment. The
+password can be changed later under Agents → Edit on your own record.
+
 ## Production (Railway)
 
 - Database: Railway Postgres via `DATABASE_URL`. App data, Solid Queue, Solid Cache and Solid Cable all share it; their tables are normal migrations, so `bin/rails db:migrate` creates everything.
