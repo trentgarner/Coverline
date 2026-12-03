@@ -9,6 +9,8 @@ class User < ApplicationRecord
   has_many :accessible_teams, through: :team_accesses, source: :team
   has_many :status_events, dependent: :destroy
   has_many :schedules, dependent: :destroy
+  has_many :absences, dependent: :destroy
+  has_many :flags, dependent: :destroy
   has_one :current_status_event, -> { where(ended_at: nil) }, class_name: "StatusEvent"
 
   enum :role, ROLES.index_with(&:itself), default: "agent"

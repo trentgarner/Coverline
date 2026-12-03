@@ -31,8 +31,41 @@
       </div>
     </div>
 
+    <% if @user.agent? %>
+      <% targets = current_user.organization.targets %>
+      <% if @report.absent %>
+        <div class="alert alert-danger py-2" id="absent-banner">Absent today<%= @row.absence.auto? ? " (automatic: nobody logged in by #{targets.absence_after_minutes} minutes after shift start)" : (@row.absence.reason.present? ? ": #{@row.absence.reason}" : " (marked by #{@row.absence.created_by&.full_name || 'a manager'})") %>.</div>
+      <% end %>
+      <div class="card mb-4" id="day-numbers">
+        <div class="card-header fw-semibold">Today's numbers</div>
+        <ul class="list-group list-group-flush small">
+          <li class="list-group-item d-flex justify-content-between"><span>Scheduled now</span><strong><%= scheduled_label(@report) %></strong></li>
+          <li class="list-group-item d-flex justify-content-between"><span>Adherence today</span><strong id="stat-adherence"><%= percent_text(@report.adherence_percent) %></strong></li>
+          <li class="list-group-item" id="stat-tst">
+            <div class="d-flex justify-content-between"><span>TST</span>
+              <strong class="<%= 'text-danger' if @report.tst_flagged? %>"><%= hours_minutes(@report.logged_seconds) %><%= " of #{hours_minutes(@report.tst_target_seconds)}" if @report.tst_target_seconds %></strong></div>
+            <div class="text-body-secondary"><%= tst_state_text(@report) %></div>
+          </li>
+          <li class="list-group-item" id="stat-cft">
+            <div class="d-flex justify-content-between"><span>CFT</span>
+              <strong class="<%= @report.cft_below ? 'text-danger' : (@report.cft_percent ? 'text-success' : '') %>"><%= percent_text(@report.cft_percent) %></strong></div>
+            <div class="text-body-secondary">target <%= targets.cft_percent %>%<%= " · #{@report.cft_gap} points below" if @report.cft_below %></div>
+            <% if @report.breakdown.any? %>
+              <div class="mt-1">Where the rest went: <%= @report.breakdown.map { |name, seconds| "#{name} #{(seconds / 60.0).round}m" }.join(" · ") %></div>
+            <% end %>
+          </li>
+          <li class="list-group-item" id="todays-flags">
+            <div class="mb-1">Flags today</div>
+            <% if @report.flags.any? %>
+              <ul class="mb-0 ps-3"><% @report.flags.sort_by(&:occurred_at).each do |flag| %><li data-kind="<%= flag.kind %>"><%= flag_sentence(flag) %></li><% end %></ul>
+            <% else %><span class="text-body-secondary">None.</span><% end %>
+          </li>
+        </ul>
+      </div>
+    <% end %>
+
     <% if @can_override %>
-      <div class="card" id="override">
+      <div class="card mb-4" id="override">
         <div class="card-header fw-semibold">Set status by hand</div>
         <div class="card-body">
           <%= form_with url: override_status_agent_path(@user), class: "d-flex gap-2" do |f| %>
@@ -43,22 +76,55 @@
         </div>
       </div>
     <% end %>
+
+    <% if @absence_policy&.create? %>
+      <div class="card" id="absences">
+        <div class="card-header fw-semibold">Absences</div>
+        <div class="card-body">
+          <%= form_with url: agent_absences_path(@user), class: "row g-2 align-items-end" do |f| %>
+            <div class="col-sm-4"><%= f.label :date, "Day", class: "form-label small mb-1" %><%= f.date_field :date, value: Time.zone.today, class: "form-control form-control-sm" %></div>
+            <div class="col-sm-5"><%= f.label :reason, "Reason (optional)", class: "form-label small mb-1" %><%= f.text_field :reason, maxlength: 200, class: "form-control form-control-sm", placeholder: "Called out, no call / no show…" %></div>
+            <div class="col-sm-3"><%= f.submit "Mark absent", class: "btn btn-sm btn-outline-danger w-100" %></div>
+          <% end %>
+          <div class="form-text">Works for today, a past day, or a day coming up.</div>
+          <% if @absences.present? %>
+            <table class="table table-sm mt-3 mb-0 small" id="absence-list">
+              <tbody>
+                <% @absences.each do |absence| %>
+                  <tr data-absence="<%= absence.id %>">
+                    <td class="text-nowrap"><%= absence.date.strftime("%a %b %-d") %></td>
+                    <td><span class="badge text-bg-<%= absence.auto? ? 'secondary' : 'danger' %>"><%= absence.auto? ? "automatic" : "manual" %></span></td>
+                    <td><%= absence.reason %></td>
+                    <td class="text-end"><% if absence.manual? %><%= button_to "Remove", agent_absence_path(@user, absence), method: :delete, class: "btn btn-sm btn-link text-danger p-0" %><% end %></td>
+                  </tr>
+                <% end %>
+              </tbody>
+            </table>
+          <% end %>
+        </div>
+      </div>
+    <% end %>
   </div>
 
   <div class="col-lg-8">
     <div class="card mb-4" id="day-bar-card">
-      <div class="card-header fw-semibold">Today at a glance</div>
+      <div class="card-header fw-semibold">Today: scheduled and actual</div>
       <div class="card-body" data-controller="day-bar"
            data-day-bar-events-value="<%= @todays_events.map { |e| [ (e.started_at.to_f * 1000).to_i, (e.ended_at ? (e.ended_at.to_f * 1000).to_i : nil), e.status_id ] }.to_json %>"
+           data-day-bar-schedule-value="<%= (schedule_data(@row) || {}).to_json %>"
+           data-day-bar-markers-value="<%= markers_data(@row).to_json %>"
            data-day-bar-statuses-value="<%= @todays_events.map(&:status).uniq.to_h { |s| [ s.id, { name: s.name, color: s.color } ] }.to_json %>"
            data-day-bar-time-zone-value="<%= current_user.organization.timezone %>"
            data-day-bar-day-start-value="<%= (Time.zone.now.beginning_of_day.to_f * 1000).to_i %>"
            data-day-bar-server-now-value="<%= (Time.current.to_f * 1000).to_i %>">
         <div class="board-axis" data-day-bar-target="axis"></div>
-        <div class="board-bar" data-day-bar-target="bar"></div>
+        <div class="board-bar board-bar-stacked" data-day-bar-target="bar"></div>
         <div class="mt-2 small">
           <% @todays_events.map(&:status).uniq.each do |s| %><span class="me-2"><%= status_pill(s) %></span><% end %>
         </div>
+        <div class="text-body-secondary small mt-2">Top lane: scheduled (<span class="board-legend board-sched-working"></span> working
+          <span class="board-legend board-sched-break"></span> break <span class="board-legend board-sched-lunch"></span> lunch
+          <span class="board-legend board-sched-pto"></span> PTO / VTO). Bottom lane: what happened. <span class="text-danger">Red</span> = late, left early, or absent.</div>
       </div>
     </div>
     <div class="card" id="todays-events">

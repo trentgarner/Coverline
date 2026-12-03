@@ -102,6 +102,8 @@ class IngestTest < ActiveSupport::TestCase
       { "status_code" => "" } => /status_code is required/,
       { "occurred_at" => "yesterday" } => /ISO 8601/,
       { "occurred_at" => nil } => /ISO 8601/,
+      { "occurred_at" => "2026-11-01T15:04:05" } => /time zone or offset/,       # no offset: ambiguous, so refused
+      { "occurred_at" => "2026-11-01 15:04:05" } => /time zone or offset/,
       { "occurred_at" => "2026-11-01T22:00:00Z" } => /future/
     }.each do |overrides, message|
       result = @ingest.call(event(overrides))

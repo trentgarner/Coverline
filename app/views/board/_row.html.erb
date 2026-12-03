@@ -1,12 +1,14 @@
 <%# One agent's row. Rendered on page load and again, alone, by each live update. Same for every viewer. %>
-<% user = row.user; status = row.status %>
-<tr id="<%= dom_id(user, :board_row) %>" class="board-row <%= 'board-row-offline' if status&.category == 'offline' %>"
-    data-user-id="<%= user.id %>" data-team-id="<%= user.team_id %>" data-name="<%= user.full_name.downcase %>"
-    data-status-id="<%= status&.id %>" data-status-order="<%= status&.sort_order %>"
-    data-since="<%= row.run_started_at ? (row.run_started_at.to_f * 1000).to_i : '' %>"
-    data-events="<%= row.events.map { |e| [ (e.started_at.to_f * 1000).to_i, (e.ended_at ? (e.ended_at.to_f * 1000).to_i : nil), e.status_id ] }.to_json %>">
+<% user = row.user; status = row.status; report = row.report; cft_target = user.organization.targets.cft_percent %>
+<% flagged_tst = report.tst_flagged?; flagged_cft = report.cft_below %>
+<tr id="<%= dom_id(user, :board_row) %>"
+    class="board-row <%= 'board-row-offline' if status&.category == 'offline' %> <%= 'board-row-below' if flagged_tst || flagged_cft %>"
+    <%= tag.attributes(data: row_data(row)) %>>
   <td class="board-agent">
     <%= link_to user.full_name, agent_path(user), class: "link-body-emphasis link-underline-opacity-0 link-underline-opacity-75-hover fw-medium" %>
+    <% if flagged_tst %><span class="badge text-bg-danger board-tag" title="Short on TST: <%= hours_minutes(report.logged_seconds) %> logged of <%= hours_minutes(report.tst_target_seconds) %>">TST</span><% end %>
+    <% if flagged_cft %><span class="badge text-bg-danger board-tag" title="CFT <%= percent_text(report.cft_percent) %>, target <%= cft_target %>%">CFT</span><% end %>
+    <span class="board-flags"><%= flag_icons(report) %></span>
   </td>
   <td class="board-status"><%= status ? status_pill(status) : tag.span("No data yet", class: "text-body-secondary small") %></td>
   <td class="board-time">
@@ -15,6 +17,31 @@
             <% if status&.time_limit_minutes %>data-limit-seconds="<%= status.time_limit_minutes * 60 %>"<% end %>><%= format_elapsed(Time.current - row.run_started_at) %></span>
     <% else %>—<% end %>
   </td>
+  <td class="board-scheduled small"><%= scheduled_label(report) %></td>
+  <td class="board-adherence small">
+    <% if report.absent %><span class="badge text-bg-danger">Absent</span>
+    <% elsif report.excluded == :full_day_off %><span class="text-body-secondary">Day off</span>
+    <% elsif report.out_now %><span class="text-danger fw-semibold" title="Out of adherence for <%= hours_minutes(report.out_seconds) %>">🔴 <%= hours_minutes(report.out_seconds) %></span>
+    <% elsif %w[off].include?(report.scheduled_now) || report.scheduled_now.nil? || %w[pto vto].include?(report.scheduled_now) %><span class="text-body-secondary">—</span>
+    <% else %><span title="In adherence">🟢</span><% end %>
+  </td>
   <td class="board-login small"><%= row.logged_in_at ? row.logged_in_at.in_time_zone.strftime("%-I:%M %p") : "—" %></td>
   <td class="board-bar-cell"><div class="board-bar" data-board-target="bar"></div></td>
+  <td class="board-tst small text-nowrap">
+    <% if report.excluded? %><span class="text-body-secondary">—</span>
+    <% else %>
+      <span class="<%= 'text-danger fw-semibold' if flagged_tst %> <%= 'text-success' if report.tst_state == :met %>"><%= hours_minutes(report.logged_seconds) %></span>
+      <% if report.tst_target_seconds&.positive? %>
+        <div class="progress board-tst-progress" role="progressbar" aria-label="Progress to the TST target">
+          <div class="progress-bar <%= flagged_tst ? 'bg-danger' : 'bg-success' %>" style="width: <%= [ report.logged_seconds * 100 / report.tst_target_seconds, 100 ].min %>%"></div>
+        </div>
+        <div class="text-body-secondary board-tst-note"><%= { met: "target met", on_track: "can reach", cannot_reach: "can't reach", short: "short" }[report.tst_state] %></div>
+      <% end %>
+    <% end %>
+  </td>
+  <td class="board-cft small text-nowrap">
+    <% if report.cft_percent.nil? || report.excluded? %>—
+    <% else %><span class="<%= flagged_cft ? 'text-danger fw-semibold' : 'text-success' %>"><%= percent_text(report.cft_percent) %></span><% end %>
+  </td>
+  <td class="board-today small text-nowrap"><%= percent_text(report.adherence_percent) %></td>
 </tr>

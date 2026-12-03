@@ -11,6 +11,16 @@ class Organization < ApplicationRecord
   BLOCK_LENGTH_DEFAULTS = { "break" => 15, "lunch" => 60 }.freeze
   BLOCK_LENGTH_RANGE = (1..240)
 
+  # Plan sections 6 and 7: the targets and grace periods an Admin can change under Settings. Minutes unless noted.
+  TARGET_DEFAULTS = { tst_minutes: 480, cft_percent: 80, late_grace_minutes: 3, early_leave_grace_minutes: 3,
+                      absence_after_minutes: 60, out_of_adherence_grace_minutes: 5 }.freeze
+  TARGET_LIMITS = { tst_minutes: 30..1440, cft_percent: 1..100, late_grace_minutes: 0..240, early_leave_grace_minutes: 0..240,
+                    absence_after_minutes: 1..720, out_of_adherence_grace_minutes: 0..240 }.freeze
+  TARGET_LABELS = { tst_minutes: "TST target", cft_percent: "CFT target", late_grace_minutes: "Late login grace",
+                    early_leave_grace_minutes: "Left early grace", absence_after_minutes: "Absent after",
+                    out_of_adherence_grace_minutes: "Out of adherence grace" }.freeze
+  Targets = Data.define(*TARGET_DEFAULTS.keys)
+
   validates :name, presence: true
   validates :timezone, inclusion: { in: ->(_) { ActiveSupport::TimeZone.all.map { |z| z.tzinfo.name } }, message: "isn't a known time zone" }
 
@@ -61,5 +71,39 @@ class Organization < ApplicationRecord
       return false
     end
     update(settings: settings.merge("block_minutes" => lengths))
+  end
+
+  # --- Targets and grace periods (TST, CFT, late / early / absent / out of adherence) ---
+
+  def targets
+    saved = settings.fetch("targets", {})
+    Targets.new(**TARGET_DEFAULTS.to_h { |key, default| [ key, saved.fetch(key.to_s, default) ] })
+  end
+
+  # values: tst_hours (may be a decimal, like 7.5) plus the other keys of TARGET_DEFAULTS, as typed.
+  # Saves nothing unless every value is valid.
+  def update_targets(values)
+    values = values.to_h.symbolize_keys
+    parsed = TARGET_DEFAULTS.keys.to_h do |key|
+      raw = key == :tst_minutes ? Float(values[:tst_hours].to_s, exception: false)&.*(60)&.round : Integer(values[key].to_s, exception: false)
+      [ key, raw ]
+    end
+    bad = parsed.select { |key, value| value.nil? || !TARGET_LIMITS[key].cover?(value) }.keys
+    if bad.any?
+      bad.each { |key| errors.add(:base, "#{TARGET_LABELS[key]} #{target_limit_text(key)}.") }
+      return false
+    end
+    update(settings: settings.merge("targets" => parsed.transform_keys(&:to_s)))
+  end
+
+  private
+
+  def target_limit_text(key)
+    limit = TARGET_LIMITS[key]
+    case key
+    when :tst_minutes then "must be between #{limit.min / 60.0} and #{limit.max / 60} hours"
+    when :cft_percent then "must be a whole percent from #{limit.min} to #{limit.max}"
+    else "must be whole minutes from #{limit.min} to #{limit.max}"
+    end
   end
 end

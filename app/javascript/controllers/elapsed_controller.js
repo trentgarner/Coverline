@@ -15,6 +15,9 @@ export default class extends Controller {
 
   disconnect() { clearInterval(this.timer) }
 
+  // A page refresh brings a new server time; measure from now, not from the original page load.
+  serverNowValueChanged() { this.loadedAt = Date.now() }
+
   get offset() { return this.serverNowValue ? this.serverNowValue - this.loadedAt : 0 }
 
   tick() {

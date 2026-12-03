@@ -23,6 +23,8 @@ Rails.application.routes.draw do
       patch :reactivate
       post :override_status
     end
+    # Marking an agent absent (managers for their own teams, admins and Super Users for everyone).
+    resources :absences, only: %i[create destroy]
   end
 
   resources :teams do
@@ -34,6 +36,9 @@ Rails.application.routes.draw do
   end
 
   resources :audit_logs, only: :index
+
+  # Admin and Super User: the targets and grace periods the board holds agents to.
+  resource :settings, only: %i[show update]
 
   get "board", to: "board#show", as: :board
 

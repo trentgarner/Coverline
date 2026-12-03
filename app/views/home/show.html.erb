@@ -16,6 +16,8 @@
         <div class="fs-4"><%= status_pill(@my_row.status) %></div>
         <div class="text-body-secondary">for <span class="elapsed" data-elapsed-since="<%= (@my_row.run_started_at.to_f * 1000).to_i %>"
           <% if @my_row.status.time_limit_minutes %>data-limit-seconds="<%= @my_row.status.time_limit_minutes * 60 %>"<% end %>><%= format_elapsed(Time.current - @my_row.run_started_at) %></span></div>
+        <div class="small text-body-secondary mt-1" id="my-numbers">Adherence today <strong><%= percent_text(@my_row.report.adherence_percent) %></strong>
+          · TST <strong><%= hours_minutes(@my_row.report.logged_seconds) %></strong> · CFT <strong><%= percent_text(@my_row.report.cft_percent) %></strong></div>
         <%= link_to "See my day", agent_path(current_user), class: "small" %>
       <% else %>
         <div class="text-body-secondary">No status recorded yet.</div>

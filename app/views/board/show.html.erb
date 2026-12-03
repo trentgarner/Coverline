@@ -3,17 +3,25 @@
 <% @stream_sources.each { |source| %><%= turbo_stream_from(*source) %><% } %>
 
 <% statuses_json = @statuses.to_h { |s| [ s.id, { name: s.name, color: s.color, order: s.sort_order, category: s.category } ] } %>
+<% targets = @organization.targets %>
 <div data-controller="board elapsed"
      data-board-statuses-value="<%= statuses_json.to_json %>"
      data-board-time-zone-value="<%= @organization.timezone %>"
      data-board-day-start-value="<%= (@day_start.to_f * 1000).to_i %>"
+     data-board-cft-target-value="<%= targets.cft_percent %>"
+     data-board-tst-target-value="<%= targets.tst_minutes * 60 %>"
      data-elapsed-server-now-value="<%= (Time.current.to_f * 1000).to_i %>">
 
   <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
     <h1 class="h3 mb-0">Board</h1>
     <span class="badge text-bg-secondary" id="live-badge" data-board-target="live">Connecting…</span>
     <span class="text-body-secondary small" id="board-count" data-board-target="count"></span>
+    <span class="text-body-secondary small ms-auto">Targets: TST <%= hours_minutes(targets.tst_minutes * 60) %> · CFT <%= targets.cft_percent %>%
+      <% if policy(:organization).update_targets? %>· <%= link_to "change", settings_path %><% end %></span>
   </div>
+
+  <%# The numbers managers act on: filled in by the board controller from the rows below, so it is always current. %>
+  <div class="row g-3 mb-3" id="spotlight" data-board-target="spotlight"></div>
 
   <div class="row g-2 mb-3 align-items-end" id="board-controls">
     <div class="col-sm-6 col-lg-3"><input type="search" class="form-control form-control-sm" placeholder="Find an agent" aria-label="Find an agent"
@@ -35,7 +43,14 @@
         <option value="name">Sort: name</option>
         <option value="status">Sort: status</option>
         <option value="time">Sort: time in status</option>
+        <option value="adherence">Sort: adherence (lowest first)</option>
       </select>
+    </div>
+    <div class="col-auto d-flex gap-3 align-items-center">
+      <div class="form-check mb-0"><input class="form-check-input" type="checkbox" id="below-only" data-board-target="belowOnly" data-action="change->board#changed">
+        <label class="form-check-label small" for="below-only">Below target only</label></div>
+      <div class="form-check mb-0"><input class="form-check-input" type="checkbox" id="ooa-only" data-board-target="oooOnly" data-action="change->board#changed">
+        <label class="form-check-label small" for="ooa-only">Out of adherence only</label></div>
     </div>
     <div class="col-auto"><button type="button" class="btn btn-sm btn-link" data-action="board#reset">Reset</button></div>
   </div>
@@ -45,35 +60,49 @@
       <table class="table table-sm align-middle mb-0 board-table" id="board">
         <thead>
           <tr>
-            <th style="width: 15rem">Agent</th>
-            <th style="width: 10rem">Status</th>
-            <th style="width: 8rem">Time in status</th>
-            <th style="width: 6.5rem">Logged in</th>
-            <th>Today <span class="board-axis" data-board-target="axis"></span></th>
+            <th style="width: 16rem">Agent</th>
+            <th style="width: 9rem">Status</th>
+            <th style="width: 7rem">Time in status</th>
+            <th style="width: 5.5rem">Scheduled</th>
+            <th style="width: 6rem">Adherence</th>
+            <th style="width: 6rem">Logged in</th>
+            <th>Schedule tracker <span class="board-axis" data-board-target="axis"></span></th>
+            <th style="width: 6.5rem">TST</th>
+            <th style="width: 4.5rem">CFT</th>
+            <th style="width: 4.5rem">Today</th>
           </tr>
         </thead>
         <% @groups.each do |team, rows| %>
           <tbody data-team-body data-team-id="<%= team&.id %>">
-            <tr class="board-team-header" data-team-header><th colspan="5"><%= team&.name || "No team" %> <span class="text-body-secondary fw-normal small" data-team-count></span></th></tr>
+            <tr class="board-team-header" data-team-header><th colspan="10"><%= team&.name || "No team" %> <span class="text-body-secondary fw-normal small" data-team-count></span></th></tr>
             <% rows.each do |row| %><%= render "board/row", row: row %><% end %>
           </tbody>
         <% end %>
         <% if @rows.empty? %>
-          <tbody><tr><td colspan="5" class="text-center text-body-secondary py-5">
+          <tbody><tr><td colspan="10" class="text-center text-body-secondary py-5">
             No agents to show. <%= current_user.admin_or_above? ? "Add some on the Agents page." : "Ask an admin to grant you a team." %>
           </td></tr></tbody>
         <% end %>
         <tfoot>
-          <tr class="board-footer"><td colspan="5">
-            <span class="fw-semibold me-3">In view:</span>
-            <span id="board-totals" data-board-target="totals">
-              <% counts = @rows.group_by { |r| r.status&.id } %>
-              <% @statuses.each do |s| %><span class="me-3"><%= status_pill(s, "#{counts[s.id]&.size.to_i} #{s.name}") %></span><% end %>
-            </span>
+          <tr class="board-footer"><td colspan="10">
+            <div class="d-flex flex-wrap row-gap-1" id="board-summary" data-board-target="summary"></div>
+            <div class="mt-2">
+              <span class="fw-semibold me-3">In view:</span>
+              <span id="board-totals" data-board-target="totals">
+                <% counts = @rows.group_by { |r| r.status&.id } %>
+                <% @statuses.each do |s| %><span class="me-3"><%= status_pill(s, "#{counts[s.id]&.size.to_i} #{s.name}") %></span><% end %>
+              </span>
+            </div>
           </td></tr>
         </tfoot>
       </table>
     </div>
     <div class="text-center text-body-secondary py-4 d-none" data-board-target="empty">No agents match those filters.</div>
+  </div>
+  <div class="text-body-secondary small mt-2">
+    Schedule tracker: <span class="board-legend board-sched-working"></span> working
+    <span class="board-legend board-sched-break"></span> break <span class="board-legend board-sched-lunch"></span> lunch
+    <span class="board-legend board-sched-meeting"></span> meeting <span class="board-legend board-sched-pto"></span> PTO / VTO ·
+    status colors drawn over it · <span class="text-danger">red</span> = late, left early, or absent. Figures update every minute.
   </div>
 </div>

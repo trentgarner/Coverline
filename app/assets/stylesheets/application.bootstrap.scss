@@ -8,6 +8,8 @@
   .board-team-header th { background: var(--bs-tertiary-bg); font-size: .85rem; text-transform: none; letter-spacing: 0; color: var(--bs-body-color); padding-top: .55rem; padding-bottom: .55rem; border-top: 1px solid var(--bs-border-color); }
   .board-row td { padding-top: .45rem; padding-bottom: .45rem; vertical-align: middle; }
   .board-row-offline .board-agent a, .board-row-offline .board-login { opacity: .6; }
+  // An agent below the TST or CFT target: a red left border and a tag, so they can't be missed.
+  .board-row-below > td:first-child { box-shadow: inset 4px 0 0 var(--bs-danger); }
   .board-footer td { background: var(--bs-tertiary-bg); border-top: 2px solid var(--bs-border-color); padding: .7rem .75rem; }
 }
 
@@ -20,11 +22,44 @@
 .row-flash > td { animation: board-row-flash 1.8s ease-out; }
 
 // Horizontal bar of the day: one colored segment per status, a thin line for "now".
-.board-bar-cell { width: 45%; min-width: 18rem; }
-.board-bar { position: relative; height: 1.15rem; background: var(--bs-tertiary-bg); border-radius: .3rem; overflow: hidden;
+.board-bar-cell { width: 38%; min-width: 18rem; }
+.board-bar { position: relative; height: 1.5rem; background: var(--bs-tertiary-bg); border-radius: .3rem; overflow: hidden;
   background-image: linear-gradient(to right, rgba(0,0,0,.07) 1px, transparent 1px); background-size: 12.5% 100%; }
-.board-seg { position: absolute; top: 0; bottom: 0; min-width: 2px; }
-.board-now { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--bs-danger); opacity: .85; z-index: 2; }
+.board-lane { position: absolute; left: 0; right: 0; }
+.board-seg, .board-sched { position: absolute; top: 0; bottom: 0; }
+.board-seg { min-width: 2px; }
+// On the board the schedule is the background and the statuses sit over it, inset so the schedule shows around them.
+.board-lane-sched { top: 0; bottom: 0; }
+.board-lane-actual { top: 4px; bottom: 4px; z-index: 1; }
+// On an agent's page the two are stacked: schedule on top, what actually happened underneath.
+.board-bar-stacked { height: 2.6rem; }
+.board-bar-stacked .board-lane-sched { top: 0; bottom: auto; height: 1.05rem; }
+.board-bar-stacked .board-lane-actual { top: auto; bottom: 0; height: 1.35rem; }
+
+// What was scheduled, in light colors.
+.board-sched-working { background: #dce6f1; }
+.board-sched-break { background: #fbd9b4; }
+.board-sched-lunch { background: #f3c0bd; }
+.board-sched-meeting { background: #e0d2cb; }
+.board-sched-pto { background: repeating-linear-gradient(135deg, #cdebd5, #cdebd5 4px, #b3dfc0 4px, #b3dfc0 8px); }
+.board-sched-vto { background: repeating-linear-gradient(135deg, #d6d8f0, #d6d8f0 4px, #bfc2e6 4px, #bfc2e6 8px); }
+.board-legend { display: inline-block; width: .9rem; height: .7rem; border-radius: 2px; vertical-align: middle; margin-left: .5rem; }
+
+// Red markers: late and left early are a line plus the shaded gap; absent is the whole shift.
+.board-gap { position: absolute; top: 0; bottom: 0; z-index: 2; background: rgba(220, 53, 69, .38); }
+.board-line { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--bs-danger); z-index: 3; }
+.board-absent { position: absolute; top: 0; bottom: 0; z-index: 3; background: var(--bs-danger); color: #fff; font-size: .7rem; font-weight: 700;
+  text-align: center; line-height: 1.5rem; letter-spacing: .04em; overflow: hidden; }
+.board-bar-stacked .board-absent { line-height: 2.6rem; }
+
+// New columns and the spotlight.
+.board-tag { font-size: .62rem; vertical-align: middle; margin-left: .25rem; }
+.board-flags { display: block; line-height: 1.2; }
+.board-flag { margin-right: .35rem; cursor: help; font-size: .8rem; }
+.board-tst-progress { height: .3rem; margin-top: .15rem; min-width: 4rem; }
+.board-tst-note { font-size: .68rem; line-height: 1; }
+.board-stat { white-space: nowrap; }
+.board-now { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--bs-danger); opacity: .85; z-index: 4; }
 .board-axis { display: block; position: relative; height: 1rem; margin-top: .15rem; }
 .board-tick { position: absolute; transform: translateX(-50%); font-weight: 400; font-size: .7rem; text-transform: none; letter-spacing: 0; white-space: nowrap; }
 .board-axis .board-tick:first-child { transform: none; }

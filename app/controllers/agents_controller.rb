@@ -181,9 +181,13 @@ class AgentsController < ApplicationController
 
   def load_status_panel
     @current_event = @user.current_status_event
-    @run_started_at = Board::Snapshot.rows_for([ @user ]).first.run_started_at
+    @row = Board::Snapshot.rows_for([ @user ]).first
+    @run_started_at = @row.run_started_at
+    @report = @row.report
     start_of_day = Time.zone.now.beginning_of_day
     @todays_events = @user.status_events.includes(:status).overlapping(start_of_day, start_of_day + 1.day).in_order
+    @absence_policy = AbsencePolicy.new(current_user, @user)
+    @absences = @user.absences.where(date: (Time.zone.today - 30)..).order(:date).includes(:created_by) if @user.agent?
     @can_override = BoardPolicy.new(current_user, @user).override_status?
     @override_statuses = policy_scope(Status).active.ordered if @can_override
   end

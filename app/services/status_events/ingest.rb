@@ -20,7 +20,7 @@ module StatusEvents
       return invalid(event_id, "event_id is required (it makes retries safe)") if event_id.blank?
       return invalid(event_id, "agent_id is required") if agent_id.blank?
       return invalid(event_id, "status_code is required") if code.blank?
-      return invalid(event_id, "occurred_at must be an ISO 8601 time, e.g. 2026-11-01T15:04:05Z") unless at
+      return invalid(event_id, "occurred_at must be an ISO 8601 time with its time zone or offset, e.g. 2026-11-01T15:04:05Z or 2026-11-01T10:04:05-05:00") unless at
 
       user = @organization.users.find_by(phone_agent_id: agent_id)
       return hold_for_admin("unknown_agent", payload, event_id, at) unless user
@@ -67,8 +67,12 @@ module StatusEvents
 
     def invalid(event_id, detail) = Result.new(event_id: event_id.presence, outcome: :invalid, detail: detail)
 
+    # A time with no zone or offset ("2026-11-01T15:04:05") is ambiguous: it would be read in the server's own zone,
+    # not the phone system's. Refuse it instead of guessing.
+    OFFSET = /(Z|[+-]\d{2}:?\d{2})\z/i
+
     def parse_time(value)
-      return nil if value.blank?
+      return nil if value.blank? || value.to_s !~ OFFSET
       Time.iso8601(value.to_s)
     rescue ArgumentError
       nil

@@ -12,7 +12,7 @@ The full plan is in `coverline-build-plan.md` (source of truth); it is built one
 - [x] Phase 3: status engine (webhook, status events, manual override, bin/simulate)
 - [x] Phase 4: live board (filters, sorting, live timers, footer counts, today's bar)
 - [x] Phase 5: schedules (week grid, day editor, copy to rest of week, bulk apply, PTO / VTO)
-- [ ] Phase 6: adherence, TST, CFT and markers
+- [x] Phase 6: adherence, TST, CFT and markers (spotlight, end-of-day list, schedule tracker, flags, absences, Settings)
 - [ ] Phase 7: real phone test
 
 ## Run it locally
@@ -22,7 +22,7 @@ rvm use 3.4.11
 bundle install
 yarn install
 bin/rails db:create db:migrate db:seed
-bin/dev            # Rails server + Sass watcher -> http://localhost:3000
+bin/dev            # Rails server + Sass watcher + job runner -> http://localhost:3000
 ```
 
 Seeded fake logins (password `password`): `super@example.com` (Super User), `admin@example.com` (Admin),
@@ -59,6 +59,32 @@ hours or a full day (a full day replaces that day's breaks and lunches). "Rest o
 all-or-nothing, and is written to the audit log. Default break and lunch lengths (15 and 60 minutes) are set per
 organization at the bottom of the Schedules page. Times are in the organization's time zone. A shift whose end is earlier than its start (10 PM to 6 AM) is overnight and
 ends the next day; it belongs to the day it starts, and can't run into the same agent's next shift.
+
+## Adherence, TST, CFT and markers (Phase 6)
+
+The board shows, per agent: what they should be doing now (from the schedule), whether they are in adherence (and for how long
+if not), **TST** (logged-in time today, with progress and whether the target can still be reached), **CFT %** (Available and
+On Call time as a share of logged-in time; red below target), and **Today** (adherence for the day so far). The schedule
+tracker draws the scheduled blocks as the background with statuses over them; **late** and **left early** are a red line
+and shaded gap, **absent** is the whole shift in red. A spotlight above the board lists who is below the CFT target (worst
+first, with where their time went), who is short on TST, and (once their shift ends) who finished below a target. The
+footer gives team CFT and adherence, counts for late, left early, absent and out of adherence, and the status counts.
+
+- **A day is the calendar day** in the organization's time zone. A shift that runs past midnight is measured up to midnight
+  for adherence, and isn't held to the TST target (the part after midnight isn't counted anywhere yet).
+- **PTO and VTO** are not scheduled time: they leave the adherence total and lower that day's TST target by the same time.
+  A full day of either excludes the agent from absence, adherence, TST and CFT.
+- **Settings** (Admin and Super User) holds the TST and CFT targets and the grace periods for late, left early, absent and
+  out of adherence. Changes apply to today's board straight away. Break and lunch limits are the time limit on each status.
+- **Absences**: automatic when nobody has logged in a set time after shift start (removed again if they log in, when it
+  becomes a late login); a manager (their own teams), admin or Super User can also mark one, ahead of time or after, on the
+  agent's page.
+- **The minute tick**: `Board::TickJob` runs every minute (`config/recurring.yml`) so adherence, TST and CFT keep moving
+  and absences are made even when nobody changes status. `bin/dev` starts the job runner (`bin/jobs`). In production set
+  `SOLID_QUEUE_IN_PUMA=1` (or run `bin/jobs` as a worker), or the figures only update when an agent changes status.
+- The math lives in plain Ruby with no database access: `Adherence::Calculator` and `Flags::Evaluator` (both read an
+  `Adherence::Timeline`). `test/services/adherence` and `test/services/flags` work through hand-calculated days.
+- The webhook requires each `occurred_at` to carry its offset (`...Z` or `...-05:00`); a time without one is refused.
 
 ## Tests
 

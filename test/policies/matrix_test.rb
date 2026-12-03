@@ -35,6 +35,8 @@ class MatrixTest < ActiveSupport::TestCase
       ->(u) { SchedulePolicy.new(u, :schedule).destroy? } ],
     [ "Change default break and lunch lengths", [ false, false, true, true ],
       ->(u) { SchedulePolicy.new(u, :schedule).update_defaults? } ],
+    [ "Mark an agent absent (an agent on Team A)", [ false, true, true, true ],
+      ->(u) { AbsencePolicy.new(u, User.find_by!(email_address: "alex@example.com")).create? } ],
     [ "Add statuses", [ false, false, true, true ],
       ->(u) { StatusPolicy.new(u, :status).create? } ],
     [ "Edit statuses, colors, phone codes", [ false, false, true, true ],

@@ -1,0 +1,59 @@
+<% content_for :title, "Settings" %>
+<h1 class="h3 mb-1">Settings</h1>
+<p class="text-body-secondary">for <%= @organization.name %> · times are in <%= @organization.timezone %></p>
+
+<% if @organization.errors.any? %>
+  <div class="alert alert-danger" id="settings-errors"><ul class="mb-0"><% @organization.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul></div>
+<% end %>
+
+<%= form_with url: settings_path, method: :patch, id: "targets-form" do %>
+  <div class="card mb-4" style="max-width: 46rem">
+    <div class="card-header fw-semibold">Targets</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-sm-6">
+          <%= label_tag :tst_hours, "TST target (hours)", class: "form-label" %>
+          <%= number_field_tag :tst_hours, @form[:tst_hours], step: "any", min: 0.5, max: 24, class: "form-control" %>
+          <div class="form-text">Total session time: hours logged in (any status but Offline). An agent who finishes the day below it is flagged. Default 8.
+            PTO and VTO lower it for that day by the same time.</div>
+        </div>
+        <div class="col-sm-6">
+          <%= label_tag :cft_percent, "CFT target (%)", class: "form-label" %>
+          <%= number_field_tag :cft_percent, @form[:cft_percent], step: 1, min: 1, max: 100, class: "form-control" %>
+          <div class="form-text">Available and On Call time as a share of logged-in time. Flagged live as soon as it drops below. Default 80.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card mb-4" style="max-width: 46rem">
+    <div class="card-header fw-semibold">Grace periods (minutes)</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-sm-6">
+          <%= label_tag :late_grace_minutes, "Late login", class: "form-label" %>
+          <%= number_field_tag :late_grace_minutes, @form[:late_grace_minutes], step: 1, min: 0, max: 240, class: "form-control" %>
+          <div class="form-text">Late when the first login is more than this after shift start. Default 3.</div>
+        </div>
+        <div class="col-sm-6">
+          <%= label_tag :early_leave_grace_minutes, "Left early", class: "form-label" %>
+          <%= number_field_tag :early_leave_grace_minutes, @form[:early_leave_grace_minutes], step: 1, min: 0, max: 240, class: "form-control" %>
+          <div class="form-text">Left early when they go offline more than this before shift end and don't come back. Default 3.</div>
+        </div>
+        <div class="col-sm-6">
+          <%= label_tag :absence_after_minutes, "Absent after", class: "form-label" %>
+          <%= number_field_tag :absence_after_minutes, @form[:absence_after_minutes], step: 1, min: 1, max: 720, class: "form-control" %>
+          <div class="form-text">Marked absent automatically when nobody has logged in this long after shift start. If they log in later it becomes a late login. Default 60.</div>
+        </div>
+        <div class="col-sm-6">
+          <%= label_tag :out_of_adherence_grace_minutes, "Out of adherence", class: "form-label" %>
+          <%= number_field_tag :out_of_adherence_grace_minutes, @form[:out_of_adherence_grace_minutes], step: 1, min: 0, max: 240, class: "form-control" %>
+          <div class="form-text">Flagged when doing something other than what was scheduled for longer than this. Default 5.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <%= submit_tag "Save targets", name: nil, class: "btn btn-primary" %>
+  <span class="text-body-secondary small ms-2">Changes apply to today's board straight away and to every day going forward.</span>
+<% end %>

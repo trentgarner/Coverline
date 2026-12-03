@@ -10,9 +10,23 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_05_210000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_03_150000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "absences", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.date "date", null: false
+    t.string "source", null: false
+    t.string "reason"
+    t.bigint "created_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_absences_on_created_by_id"
+    t.index ["date"], name: "index_absences_on_date"
+    t.index ["user_id", "date"], name: "index_absences_on_user_id_and_date", unique: true
+    t.index ["user_id"], name: "index_absences_on_user_id"
+  end
 
   create_table "audit_logs", force: :cascade do |t|
     t.bigint "user_id", null: false
@@ -24,6 +38,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_05_210000) do
     t.index ["created_at"], name: "index_audit_logs_on_created_at"
     t.index ["target_type", "target_id"], name: "index_audit_logs_on_target_type_and_target_id"
     t.index ["user_id"], name: "index_audit_logs_on_user_id"
+  end
+
+  create_table "flags", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "kind", null: false
+    t.datetime "occurred_at", null: false
+    t.integer "minutes"
+    t.bigint "status_event_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["occurred_at"], name: "index_flags_on_occurred_at"
+    t.index ["status_event_id"], name: "index_flags_on_status_event_id"
+    t.index ["user_id", "kind", "occurred_at"], name: "index_flags_on_user_id_and_kind_and_occurred_at", unique: true
+    t.index ["user_id"], name: "index_flags_on_user_id"
   end
 
   create_table "organizations", force: :cascade do |t|
@@ -332,7 +360,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_05_210000) do
     t.index ["team_id"], name: "index_users_on_team_id"
   end
 
+  add_foreign_key "absences", "users"
+  add_foreign_key "absences", "users", column: "created_by_id", on_delete: :nullify
   add_foreign_key "audit_logs", "users"
+  add_foreign_key "flags", "status_events", on_delete: :nullify
+  add_foreign_key "flags", "users"
   add_foreign_key "schedule_blocks", "schedules", on_delete: :cascade
   add_foreign_key "schedules", "users"
   add_foreign_key "sessions", "users"

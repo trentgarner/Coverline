@@ -10,6 +10,15 @@
 #     schedule: at 5am every day
 
 production:
+  board_tick:
+    class: Board::TickJob
+    schedule: every minute
   clear_solid_queue_finished_jobs:
     command: "SolidQueue::Job.clear_finished_in_batches(sleep_between_batches: 0.3)"
     schedule: every hour at minute 12
+
+# The board's minute-by-minute recalculation (adherence, TST, CFT, lateness, absences).
+development:
+  board_tick:
+    class: Board::TickJob
+    schedule: every minute
